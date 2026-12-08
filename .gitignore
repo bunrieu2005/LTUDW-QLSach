@@ -1,0 +1,14 @@
+.vs/
+[Bb]in/
+[Oo]bj/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.code-workspace
+Thumbs.db
+Desktop.ini
+appsettings.Development.json
+appsettings.Secrets.json
+*.env
