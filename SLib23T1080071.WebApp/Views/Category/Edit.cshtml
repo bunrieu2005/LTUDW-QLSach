@@ -1,0 +1,72 @@
+﻿@model SLib23T1080001.Models.Entities.Category
+
+@{
+    ViewData["Title"] = ViewBag.Title ?? "Thông tin phân loại sách";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">@ViewData["Title"]</h4>
+
+    <div class="card shadow-sm border">
+        <div class="card-header bg-light py-2">
+            <span class="text-secondary"><i class="bi bi-tags me-1"></i> Thông tin phân loại sách</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="SaveData" method="post">
+                @Html.AntiForgeryToken()
+
+                <!-- Khung đỏ alert-danger hiển thị toàn bộ lỗi khi ModelState không hợp lệ -->
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger py-2 mb-3">
+                        <div asp-validation-summary="All" class="small mb-0"></div>
+                    </div>
+                }
+
+                <input type="hidden" asp-for="CategoryId" />
+
+                <div class="mb-3">
+                    <label asp-for="CategoryName" class="form-label">Tên phân loại sách <span class="text-danger">*</span></label>
+                    <input asp-for="CategoryName" class="form-control" placeholder="Nhập tên phân loại sách..." />
+                    <span asp-validation-for="CategoryName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label">Mô tả</label>
+                    <textarea asp-for="Description" class="form-control" rows="4" placeholder="Nhập mô tả phân loại sách..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label d-block">Đang hoạt động</label>
+                    <div class="form-check form-switch d-inline-block">
+                        <input asp-for="IsActive" class="form-check-input" type="checkbox" role="switch" id="IsActiveSwitch" />
+                        <label class="form-check-label" for="IsActiveSwitch">Có</label>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2">
+                    <button type="submit" class="btn btn-primary px-3">
+                        <i class="bi bi-save me-1"></i> Lưu
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .validation-summary-errors ul {
+        margin-bottom: 0;
+        padding-left: 1.2rem;
+    }
+</style>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

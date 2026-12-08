@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Đổi tên folder và tên file .csproj cho khớp chính xác file đang có trên ổ E:\SLib23T1080071 -->
+    <ProjectReference Include="..\SLib23T1080071.DataLayer.Interfaces\SLib23T1080071.DataLayer.Interfaces.csproj" />
+    <ProjectReference Include="..\SLib23T1080071.Models\SLib23T1080071.Models.csproj" />
+  </ItemGroup>
+
+</Project>

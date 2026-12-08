@@ -1,0 +1,92 @@
+﻿@model IEnumerable<SLib23T1080001.Models.Entities.MemberType>
+
+@{
+    ViewData["Title"] = "Quản lý phân loại độc giả";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Quản lý phân loại độc giả</h4>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <form asp-action="Index" method="get" class="d-flex" style="width: 320px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchTerm" value="@Context.Request.Query["searchTerm"]" class="form-control" placeholder="Nhập tên phân loại độc giả..." />
+                <button type="submit" class="btn btn-outline-secondary bg-light">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+
+        <a asp-action="Create" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-plus-lg"></i> Bổ sung
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white mb-2" style="font-size: 0.9rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Tên phân loại độc giả</th>
+                    <th class="text-center" style="width: 160px;">Số sách mượn tối đa</th>
+                    <th class="text-center" style="width: 150px;">Thời hạn mượn (ngày)</th>
+                    <th class="text-center" style="width: 150px;">Gia hạn tối đa (lần)</th>
+                    <th class="text-center" style="width: 130px;">Đang hoạt động</th>
+                    <th class="text-center" style="width: 90px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold">@item.TypeName</td>
+                            <td class="text-center">@item.MaxActiveLoans</td>
+                            <td class="text-center">@item.LoanPeriodDays</td>
+                            <td class="text-center">@item.MaxRenewals</td>
+                            <td class="text-center">
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge rounded-pill bg-success px-3">Có</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill bg-dark px-3">Không</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Edit" asp-route-id="@item.MemberTypeId" class="btn btn-sm btn-outline-secondary p-1 px-2 me-1" title="Sửa">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@item.MemberTypeId" class="btn btn-sm btn-outline-danger p-1 px-2" title="Xóa">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Chưa có dữ liệu phân loại độc giả.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

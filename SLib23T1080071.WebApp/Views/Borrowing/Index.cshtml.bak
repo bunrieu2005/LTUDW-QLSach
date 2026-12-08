@@ -1,0 +1,38 @@
+﻿@{
+    ViewData["Title"] = "Quản lý mượn sách";
+}
+
+<div class="card m-3">
+    <div class="card-header"><h5 class="mb-0">Lập phiếu mượn</h5></div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Mã độc giả</label>
+                <input type="text" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Mã vạch sách</label>
+                <input type="text" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Hạn trả</label>
+                <input type="date" class="form-control" />
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary mt-3">Cho mượn</button>
+    </div>
+</div>
+
+<div class="card m-3">
+    <div class="card-header"><h5 class="mb-0">Danh sách phiếu mượn</h5></div>
+    <div class="card-body table-responsive">
+        <table class="table table-bordered table-hover">
+            <thead>
+                <tr><th>Mã phiếu</th><th>Độc giả</th><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>PM001</td><td>Nguyễn Văn A</td><td>Lập trình C#</td><td>01/12/2026</td><td>15/12/2026</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>

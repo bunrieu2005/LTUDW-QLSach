@@ -1,0 +1,38 @@
+﻿@model IEnumerable<SLib23T1080001.Models.DTOs.LoanRowDTO>
+@{
+    ViewData["Title"] = "Quản lý mượn sách";
+}
+
+<div class="m-3">
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-info">@TempData["Message"]</div>
+    }
+
+    <form asp-controller="Borrowing" asp-action="Borrow" method="post" class="row g-3 mb-4">
+        <div class="col-md-5">
+            <input name="memberCode" class="form-control" placeholder="Mã độc giả" required />
+        </div>
+        <div class="col-md-5">
+            <input name="barcode" class="form-control" placeholder="Mã vạch sách" required />
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary">Cho mượn</button>
+        </div>
+    </form>
+
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var x in Model)
+            {
+                <tr>
+                    <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
+                    <td>@x.BorrowedAt.ToString("dd/MM/yyyy")</td><td>@x.DueAt.ToString("dd/MM/yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,95 @@
+﻿@model IEnumerable<Author>
+
+@{
+    ViewData["Title"] = "Quản lý tác giả";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Quản lý tác giả</h4>
+
+    <!-- Thống báo từ TempData -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Khối Tìm kiếm sát ô nhập + Nút Bổ sung bên phải -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <form asp-action="Index" method="get" class="d-flex" style="width: 320px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchTerm" value="@Context.Request.Query["searchTerm"]" class="form-control" placeholder="Nhập tên tác giả cần tìm..." />
+                <button type="submit" class="btn btn-outline-secondary bg-light">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+
+        <a asp-action="Create" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-plus-lg"></i> Bổ sung
+        </a>
+    </div>
+
+    <!-- Bảng hiển thị -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white mb-2" style="font-size: 0.9rem;">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 20%;">Tên tác giả</th>
+                    <th>Tiểu sử</th>
+                    <th class="text-center" style="width: 110px;">Ngày sinh</th>
+                    <th class="text-center" style="width: 110px;">Ngày mất</th>
+                    <th class="text-center" style="width: 130px;">Đang hoạt động</th>
+                    <th class="text-center" style="width: 90px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold">@item.AuthorName</td>
+                            <td class="text-secondary">@(string.IsNullOrWhiteSpace(item.Biography) ? "-" : item.Biography)</td>
+                            <td class="text-center">@(item.BirthDate.HasValue? item.BirthDate.Value.ToString("dd/MM/yyyy") : "-")</td>
+                            <td class="text-center">@(item.DeathDate.HasValue? item.DeathDate.Value.ToString("dd/MM/yyyy") : "-")</td>
+                            <td class="text-center">
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge rounded-pill bg-success px-3">Có</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill bg-dark px-3">Không</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Edit" asp-route-id="@item.AuthorId" class="btn btn-sm btn-outline-secondary p-1 px-2 me-1" title="Sửa">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@item.AuthorId" class="btn btn-sm btn-outline-danger p-1 px-2" title="Xóa">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Chưa có dữ liệu tác giả.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

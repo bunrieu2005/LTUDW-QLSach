@@ -1,0 +1,100 @@
+﻿@model SLib23T1080001.Models.Entities.Book
+
+@{
+    ViewData["Title"] = "Bổ sung đầu sách mới";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Bổ sung đầu sách mới</h4>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            <i class="bi bi-check-circle me-1"></i> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm border">
+        <div class="card-header bg-light py-2">
+            <span class="text-secondary"><i class="bi bi-book me-1"></i> Thông tin cơ bản của đầu sách</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger py-2 mb-3">
+                        <div asp-validation-summary="All" class="small mb-0"></div>
+                    </div>
+                }
+
+                <!-- Tên sách (Bắt buộc) -->
+                <div class="mb-3">
+                    <label asp-for="Title" class="form-label">Tên sách <span class="text-danger">*</span></label>
+                    <input asp-for="Title" class="form-control" placeholder="Nhập tên đầu sách..." autofocus />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+
+                <!-- Nhà xuất bản & Ngôn ngữ (Không bắt buộc) -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="PublisherId" class="form-label">Nhà xuất bản</label>
+                        <select asp-for="PublisherId" asp-items="ViewBag.Publishers" class="form-select">
+                            <option value="">-- Chọn nhà xuất bản (không bắt buộc) --</option>
+                        </select>
+                        <span asp-validation-for="PublisherId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mt-3 mt-md-0">
+                        <label asp-for="LanguageId" class="form-label">Ngôn ngữ</label>
+                        <select asp-for="LanguageId" asp-items="ViewBag.Languages" class="form-select">
+                            <option value="">-- Chọn ngôn ngữ (không bắt buộc) --</option>
+                        </select>
+                        <span asp-validation-for="LanguageId" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Năm xuất bản & Số trang (Không bắt buộc) -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="PublicationYear" class="form-label">Năm xuất bản</label>
+                        <input asp-for="PublicationYear" type="number" class="form-control" min="1000" max="9999" placeholder="VD: 2026..." />
+                        <span asp-validation-for="PublicationYear" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mt-3 mt-md-0">
+                        <label asp-for="PageCount" class="form-label">Số trang</label>
+                        <input asp-for="PageCount" type="number" class="form-control" min="1" placeholder="Nhập tổng số trang..." />
+                        <span asp-validation-for="PageCount" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Nhóm nút thao tác lưu điều kiện -->
+                <div class="d-flex flex-wrap justify-content-end gap-2 border-top pt-3">
+                    <button type="submit" name="saveAction" value="saveAndNew" class="btn btn-success px-3">
+                        <i class="bi bi-plus-circle me-1"></i> Lưu và nhập sách mới
+                    </button>
+                    <button type="submit" name="saveAction" value="saveAndEdit" class="btn btn-primary px-3">
+                        <i class="bi bi-pencil-square me-1"></i> Lưu và tiếp tục cập nhật
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .validation-summary-errors ul {
+        margin-bottom: 0;
+        padding-left: 1.2rem;
+    }
+</style>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

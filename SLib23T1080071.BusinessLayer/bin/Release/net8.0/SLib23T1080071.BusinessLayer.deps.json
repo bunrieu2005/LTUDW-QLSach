@@ -1,0 +1,56 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "SLib23T1080071.BusinessLayer/1.0.0": {
+        "dependencies": {
+          "SLib23T1080071.DataLayer.Interfaces": "1.0.0",
+          "SLib23T1080071.Models": "1.0.0"
+        },
+        "runtime": {
+          "SLib23T1080071.BusinessLayer.dll": {}
+        }
+      },
+      "SLib23T1080071.DataLayer.Interfaces/1.0.0": {
+        "dependencies": {
+          "SLib23T1080071.Models": "1.0.0"
+        },
+        "runtime": {
+          "SLib23T1080071.DataLayer.Interfaces.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "SLib23T1080071.Models/1.0.0": {
+        "runtime": {
+          "SLib23T1080071.Models.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "SLib23T1080071.BusinessLayer/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "SLib23T1080071.DataLayer.Interfaces/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "SLib23T1080071.Models/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

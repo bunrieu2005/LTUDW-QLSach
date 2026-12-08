@@ -1,0 +1,53 @@
+﻿@model SLib23T1080001.Models.Entities.Language
+
+@{
+    ViewData["Title"] = "Xác nhận xóa ngôn ngữ";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal text-danger">Xác nhận xóa ngôn ngữ</h4>
+
+    <div class="card shadow-sm border border-danger">
+        <div class="card-header bg-danger text-white py-2">
+            <span><i class="bi bi-exclamation-triangle-fill me-1"></i> Bạn có chắc chắn muốn xóa ngôn ngữ này không?</span>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-4">
+                <dt class="col-sm-3">ID ngôn ngữ:</dt>
+                <dd class="col-sm-9">@Model.LanguageId</dd>
+
+                <dt class="col-sm-3">Mã ngôn ngữ:</dt>
+                <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(Model.LanguageCode) ? "-" : Model.LanguageCode)</dd>
+
+                <dt class="col-sm-3">Tên ngôn ngữ:</dt>
+                <dd class="col-sm-9 fw-bold">@Model.LanguageName</dd>
+
+                <dt class="col-sm-3">Trạng thái:</dt>
+                <dd class="col-sm-9">
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge rounded-pill bg-success">Có</span>
+                    }
+                    else
+                    {
+                        <span class="badge rounded-pill bg-dark">Không</span>
+                    }
+                </dd>
+            </dl>
+
+            <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.LanguageId" />
+
+                <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                    <button type="submit" class="btn btn-danger px-3">
+                        <i class="bi bi-trash me-1"></i> Xóa
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

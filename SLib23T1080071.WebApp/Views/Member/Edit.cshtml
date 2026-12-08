@@ -1,0 +1,138 @@
+﻿@model SLib23T1080001.Models.DTOs.MemberDTO
+
+@{
+    ViewData["Title"] = ViewBag.Title ?? "Thông tin độc giả";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">@ViewData["Title"]</h4>
+
+    <div class="card shadow-sm border">
+        <div class="card-header bg-light py-2">
+            <span class="text-secondary"><i class="bi bi-person-vcard me-1"></i> Hồ sơ độc giả</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="SaveData" method="post">
+                @Html.AntiForgeryToken()
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger py-2 mb-3">
+                        <div asp-validation-summary="All" class="small mb-0"></div>
+                    </div>
+                }
+
+                <input type="hidden" asp-for="MemberId" />
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="MemberCode" class="form-label">Mã độc giả <span class="text-danger">*</span></label>
+                        <input asp-for="MemberCode" class="form-control" placeholder="VD: DG2026001..." />
+                        <span asp-validation-for="MemberCode" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="FullName" class="form-label">Họ và tên <span class="text-danger">*</span></label>
+                        <input asp-for="FullName" class="form-control" placeholder="Nhập họ và tên độc giả..." />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="MemberTypeId" class="form-label">Phân loại độc giả <span class="text-danger">*</span></label>
+                        <select asp-for="MemberTypeId" asp-items="ViewBag.MemberTypes" class="form-select">
+                            <option value="0">-- Chọn phân loại độc giả --</option>
+                        </select>
+                        <span asp-validation-for="MemberTypeId" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="DateOfBirth" class="form-label">Ngày sinh</label>
+                        <input asp-for="DateOfBirth" type="date" class="form-control" />
+                        <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="Gender" class="form-label">Giới tính</label>
+                        <select asp-for="Gender" class="form-select">
+                            <option value="">-- Chọn giới tính --</option>
+                            <option value="Nam">Nam</option>
+                            <option value="Nữ">Nữ</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="Phone" class="form-label">Số điện thoại</label>
+                        <input asp-for="Phone" class="form-control" placeholder="Nhập số điện thoại..." />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label">Email</label>
+                        <input asp-for="Email" type="email" class="form-control" placeholder="Nhập địa chỉ email..." />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mt-3 mt-md-0">
+                        <label asp-for="Organization" class="form-label">Cơ quan / Trường học / Khoa</label>
+                        <input asp-for="Organization" class="form-control" placeholder="VD: Khoa Công nghệ thông tin..." />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label">Địa chỉ liên hệ</label>
+                    <input asp-for="Address" class="form-control" placeholder="Nhập địa chỉ liên hệ..." />
+                </div>
+
+                <!-- Thông tin thẻ chỉ hiển thị (không cho phép chỉnh sửa tại form này) -->
+                <div class="row mb-3 bg-light p-2 rounded border mx-0">
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Ngày đăng ký</small>
+                        <span class="fw-semibold">@Model.RegisteredAt.ToString("dd/MM/yyyy")</span>
+                    </div>
+                    <div class="col-md-4 mt-2 mt-md-0">
+                        <small class="text-muted d-block">Ngày hết hạn thẻ (mặc định +1 năm khi tạo)</small>
+                        <span class="fw-semibold text-primary">@(Model.ExpiredAt.HasValue? Model.ExpiredAt.Value.ToString("dd/MM/yyyy") : "-")</span>
+                    </div>
+                    <div class="col-md-4 mt-2 mt-md-0">
+                        <small class="text-muted d-block">Trạng thái tài khoản</small>
+                        @if (Model.IsActive)
+                        {
+                            <span class="badge rounded-pill bg-success">Hoạt động</span>
+                        }
+                        else
+                        {
+                            <span class="badge rounded-pill bg-danger">Bị khóa</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Notes" class="form-label">Ghi chú</label>
+                    <textarea asp-for="Notes" class="form-control" rows="3" placeholder="Ghi chú thêm về độc giả..."></textarea>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2">
+                    <button type="submit" class="btn btn-primary px-3">
+                        <i class="bi bi-save me-1"></i> Lưu
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .validation-summary-errors ul {
+        margin-bottom: 0;
+        padding-left: 1.2rem;
+    }
+</style>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

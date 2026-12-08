@@ -1,0 +1,142 @@
+﻿@model IEnumerable<SLib23T1080001.Models.Entities.Employee>
+
+@{
+    ViewData["Title"] = "Quản lý nhân viên";
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int totalCount = ViewBag.TotalCount ?? 0;
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Quản lý nhân viên</h4>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Thanh Lọc trạng thái, Tìm kiếm và Nút Bổ sung -->
+    <form asp-action="Index" method="get" class="row g-2 align-items-center mb-3">
+        <div class="col-md-3">
+            <select name="isWorking" class="form-select form-select-sm">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="true" selected="@(ViewBag.IsWorking != null && (bool)ViewBag.IsWorking == true)">Đang làm việc</option>
+                <option value="false" selected="@(ViewBag.IsWorking != null && (bool)ViewBag.IsWorking == false)">Đã nghỉ việc</option>
+            </select>
+        </div>
+        <div class="col-md-5">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchTerm" value="@ViewBag.SearchTerm" class="form-control" placeholder="Tìm theo họ tên, email, số điện thoại..." />
+                <button type="submit" class="btn btn-outline-secondary bg-light">
+                    <i class="bi bi-search"></i> Tìm kiếm
+                </button>
+            </div>
+        </div>
+        <div class="col-md-4 text-md-end">
+            <a asp-action="Create" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-plus-lg"></i> Bổ sung
+            </a>
+        </div>
+    </form>
+
+    <!-- Bảng hiển thị danh sách nhân viên -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white mb-2" style="font-size: 0.9rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Họ và tên</th>
+                    <th class="text-center" style="width: 115px;">Ngày sinh</th>
+                    <th style="width: 220px;">Email</th>
+                    <th style="width: 125px;">Điện thoại</th>
+                    <th>Địa chỉ</th>
+                    <th class="text-center" style="width: 130px;">Đang làm việc</th>
+                    <th class="text-center" style="width: 90px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold">@($"{item.LastName} {item.FirstName}".Trim())</td>
+                            <td class="text-center">@(item.DateOfBirth.HasValue? item.DateOfBirth.Value.ToString("dd/MM/yyyy") : "-")</td>
+                            <td>@item.Email</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Phone) ? "-" : item.Phone)</td>
+                            <td class="text-secondary">@(string.IsNullOrWhiteSpace(item.Address) ? "-" : item.Address)</td>
+                            <td class="text-center">
+                                @if (item.IsWorking)
+                                {
+                                    <span class="badge rounded-pill bg-success px-3">Có</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill bg-dark px-3">Không</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Edit" asp-route-id="@item.EmployeeId" class="btn btn-sm btn-outline-secondary p-1 px-2 me-1" title="Sửa">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@item.EmployeeId" class="btn btn-sm btn-outline-danger p-1 px-2" title="Xóa">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có dữ liệu nhân viên.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Phân trang -->
+    @if (totalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <small class="text-muted">Hiển thị trang @currentPage / @totalPages (Tổng số @totalCount nhân viên)</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage - 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-isWorking="@ViewBag.IsWorking">Trước</a>
+                    </li>
+
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        <li class="page-item @(i == currentPage ? "active" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-page="@i"
+                               asp-route-searchTerm="@ViewBag.SearchTerm"
+                               asp-route-isWorking="@ViewBag.IsWorking">@i</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage + 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-isWorking="@ViewBag.IsWorking">Sau</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>

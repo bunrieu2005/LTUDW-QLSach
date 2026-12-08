@@ -1,0 +1,14 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace SLib23T1080001.WebApp.Controllers
+{
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "admin")]
+    public class BorrowingController : Controller
+    {
+        public IActionResult Index()
+        {
+            return View();
+        }
+    }
+}

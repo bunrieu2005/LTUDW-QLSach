@@ -1,0 +1,70 @@
+﻿@model SLib23T1080001.Models.DTOs.BookDTO
+
+@{
+    ViewData["Title"] = "Ngừng sử dụng đầu sách";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal text-danger">Xác nhận ngừng sử dụng đầu sách</h4>
+
+    <div class="card shadow-sm border border-danger">
+        <div class="card-header bg-danger text-white py-2">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            Đầu sách này sẽ được đánh dấu <strong>Ngừng sử dụng (IsActive = false)</strong> thay vì xóa vĩnh viễn khỏi CSDL
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Tên đầu sách</small>
+                        <span class="fw-bold fs-6">@Model.Title</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Phụ đề</small>
+                        <span>@(string.IsNullOrWhiteSpace(Model.Subtitle) ? "-" : Model.Subtitle)</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Mã ISBN</small>
+                        <span class="font-monospace">@(string.IsNullOrWhiteSpace(Model.ISBN) ? "-" : Model.ISBN)</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Tác giả</small>
+                        <span>@(string.IsNullOrWhiteSpace(Model.AuthorNames) ? "-" : Model.AuthorNames)</span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Phân loại</small>
+                        <span>@(string.IsNullOrWhiteSpace(Model.CategoryNames) ? "-" : Model.CategoryNames)</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Nhà xuất bản</small>
+                        <span>@(string.IsNullOrWhiteSpace(Model.PublisherName) ? "-" : Model.PublisherName)</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Ngôn ngữ / Năm xuất bản</small>
+                        <span>
+                            @(string.IsNullOrWhiteSpace(Model.LanguageName) ? "-" : Model.LanguageName)
+                            @(Model.PublicationYear.HasValue ? $" - Năm {Model.PublicationYear}" : "")
+                        </span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Số bản sao vật lý hiện có (BookCopies)</small>
+                        <span class="badge bg-primary">@Model.CopyCount bản sao</span>
+                    </div>
+                </div>
+            </div>
+
+            <form asp-action="Delete" asp-route-id="@Model.BookId" method="post" class="border-top pt-3 mt-3 d-flex justify-content-end gap-2">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-danger px-4">
+                    <i class="bi bi-trash me-1"></i> Xác nhận ngừng sử dụng
+                </button>
+                <a asp-action="Index" class="btn btn-secondary px-4">
+                    <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                </a>
+            </form>
+        </div>
+    </div>
+</div>

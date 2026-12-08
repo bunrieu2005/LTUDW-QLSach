@@ -1,0 +1,12 @@
+E:\SLib23T1080071\SLib23T1080071.Models\bin\Release\net8.0\SLib23T1080071.Models.deps.json
+E:\SLib23T1080071\SLib23T1080071.Models\bin\Release\net8.0\SLib23T1080071.Models.dll
+E:\SLib23T1080071\SLib23T1080071.Models\bin\Release\net8.0\SLib23T1080071.Models.pdb
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.GeneratedMSBuildEditorConfig.editorconfig
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.AssemblyInfoInputs.cache
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.AssemblyInfo.cs
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.csproj.CoreCompileInputs.cache
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.dll
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\refint\SLib23T1080071.Models.dll
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1080071.Models.pdb
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\ref\SLib23T1080071.Models.dll
+E:\SLib23T1080071\SLib23T1080071.Models\obj\Release\net8.0\SLib23T1.DF3741D4.Up2Date

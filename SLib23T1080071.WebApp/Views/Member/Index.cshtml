@@ -1,0 +1,202 @@
+﻿@model IEnumerable<SLib23T1080001.Models.DTOs.MemberDTO>
+
+@{
+    ViewData["Title"] = "Quản lý độc giả";
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int totalCount = ViewBag.TotalCount ?? 0;
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Quản lý độc giả</h4>
+
+    <!-- Thông báo TempData -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Thanh Lọc (Loại độc giả, Trạng thái), Tìm kiếm theo tên và Nút Bổ sung -->
+    <form asp-action="Index" method="get" class="row g-2 align-items-center mb-3">
+        <div class="col-md-3">
+            <select name="memberTypeId" asp-items="ViewBag.MemberTypes" class="form-select form-select-sm">
+                <option value="">-- Tất cả phân loại độc giả --</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="isActive" class="form-select form-select-sm">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="true" selected="@(ViewBag.IsActive != null && (bool)ViewBag.IsActive == true)">Đang hoạt động</option>
+                <option value="false" selected="@(ViewBag.IsActive != null && (bool)ViewBag.IsActive == false)">Bị khóa</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchTerm" value="@ViewBag.SearchTerm" class="form-control" placeholder="Tìm theo tên, mã độc giả, SĐT..." />
+                <button type="submit" class="btn btn-outline-secondary bg-light">
+                    <i class="bi bi-search"></i> Tìm kiếm
+                </button>
+            </div>
+        </div>
+        <div class="col-md-3 text-md-end">
+            <a asp-action="Create" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-plus-lg"></i> Bổ sung
+            </a>
+        </div>
+    </form>
+
+    <!-- Bảng hiển thị danh sách độc giả -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white mb-2" style="font-size: 0.9rem;">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 110px;">Mã độc giả</th>
+                    <th>Họ và tên</th>
+                    <th style="width: 150px;">Phân loại</th>
+                    <th style="width: 120px;">Điện thoại</th>
+                    <th class="text-center" style="width: 115px;">Ngày hết hạn</th>
+                    <th class="text-center" style="width: 125px;">Trạng thái</th>
+                    <th class="text-center" style="width: 175px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        bool isExpired = item.ExpiredAt.HasValue && item.ExpiredAt.Value.Date < DateTime.Today;
+                        <tr>
+                            <td class="fw-semibold">@item.MemberCode</td>
+                            <td>
+                                <div class="fw-bold">@item.FullName</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Email))
+                                {
+                                    <small class="text-muted">@item.Email</small>
+                                }
+                            </td>
+                            <td><span class="badge bg-info text-dark">@item.TypeName</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Phone) ? "-" : item.Phone)</td>
+                            <td class="text-center">
+                                @if (item.ExpiredAt.HasValue)
+                                {
+                                    <span class="@(isExpired ? "text-danger fw-bold" : "")">
+                                        @item.ExpiredAt.Value.ToString("dd/MM/yyyy")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>-</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge rounded-pill bg-success px-3">Hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill bg-danger px-3">Bị khóa</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <div class="d-inline-flex gap-1">
+                                    <!-- Sửa thông tin -->
+                                    <a asp-action="Edit" asp-route-id="@item.MemberId" class="btn btn-sm btn-outline-secondary p-1 px-2" title="Sửa thông tin">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+
+                                    <!-- Gia hạn thẻ +1 năm -->
+                                    <form asp-action="ExtendCard" method="post" class="d-inline" onsubmit="return confirm('Gia hạn thẻ độc giả @item.FullName thêm 1 năm?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.MemberId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary p-1 px-2" title="Gia hạn thẻ (+1 năm)">
+                                            <i class="bi bi-calendar-plus"></i>
+                                        </button>
+                                    </form>
+
+                                    <!-- Khóa / Mở khóa -->
+                                    <form asp-action="ToggleStatus" method="post" class="d-inline" onsubmit="return confirm('@(item.IsActive ? "Khóa tài khoản độc giả này?" : "Mở khóa tài khoản độc giả này?")');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.MemberId" />
+                                        <input type="hidden" name="isActive" value="@(item.IsActive ? "false" : "true")" />
+                                        @if (item.IsActive)
+                                        {
+                                            <button type="submit" class="btn btn-sm btn-outline-warning p-1 px-2" title="Khóa độc giả">
+                                                <i class="bi bi-lock"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="btn btn-sm btn-outline-success p-1 px-2" title="Mở khóa độc giả">
+                                                <i class="bi bi-unlock"></i>
+                                            </button>
+                                        }
+                                    </form>
+
+                                    <!-- Xóa -->
+                                    <a asp-action="Delete" asp-route-id="@item.MemberId" class="btn btn-sm btn-outline-danger p-1 px-2" title="Xóa">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Không tìm thấy dữ liệu độc giả phù hợp.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Phân trang -->
+    @if (totalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <small class="text-muted">Hiển thị trang @currentPage / @totalPages (Tổng số @totalCount độc giả)</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage - 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-memberTypeId="@ViewBag.MemberTypeId"
+                           asp-route-isActive="@ViewBag.IsActive">Trước</a>
+                    </li>
+
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        <li class="page-item @(i == currentPage ? "active" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-page="@i"
+                               asp-route-searchTerm="@ViewBag.SearchTerm"
+                               asp-route-memberTypeId="@ViewBag.MemberTypeId"
+                               asp-route-isActive="@ViewBag.IsActive">@i</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage + 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-memberTypeId="@ViewBag.MemberTypeId"
+                           asp-route-isActive="@ViewBag.IsActive">Sau</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>

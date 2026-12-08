@@ -1,0 +1,61 @@
+﻿@model SLib23T1080001.Models.Entities.Author
+
+@{
+    ViewData["Title"] = "Xác nhận xóa tác giả";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal text-danger">Xác nhận xóa tác giả</h4>
+
+    <div class="card shadow-sm border border-danger">
+        <div class="card-header bg-danger text-white py-2">
+            <span><i class="bi bi-exclamation-triangle-fill me-1"></i> Bạn có chắc chắn muốn xóa tác giả này không?</span>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-4">
+                <dt class="col-sm-3">Mã tác giả:</dt>
+                <dd class="col-sm-9">@Model.AuthorId</dd>
+
+                <dt class="col-sm-3">Tên tác giả:</dt>
+                <dd class="col-sm-9 fw-bold">@Model.AuthorName</dd>
+
+                <dt class="col-sm-3">Tiểu sử:</dt>
+                <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(Model.Biography) ? "-" : Model.Biography)</dd>
+
+                <dt class="col-sm-3">Ngày sinh:</dt>
+                <dd class="col-sm-9">@(Model.BirthDate.HasValue? Model.BirthDate.Value.ToString("dd/MM/yyyy") : "-")</dd>
+
+                <dt class="col-sm-3">Ngày mất:</dt>
+                <dd class="col-sm-9">@(Model.DeathDate.HasValue? Model.DeathDate.Value.ToString("dd/MM/yyyy") : "-")</dd>
+
+                <dt class="col-sm-3">Trạng thái:</dt>
+                <dd class="col-sm-9">
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge rounded-pill bg-success">Có</span>
+                    }
+                    else
+                    {
+                        <span class="badge rounded-pill bg-dark">Không</span>
+                    }
+                </dd>
+            </dl>
+
+            <!-- Form gửi POST trực tiếp về Action Delete -->
+            <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+                <!-- Tên name="id" khớp với tham số int id ở Controller -->
+                <input type="hidden" name="id" value="@Model.AuthorId" />
+
+                <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                    <button type="submit" class="btn btn-danger px-3">
+                        <i class="bi bi-trash me-1"></i> Xóa
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Slib23T1080071.BusinessLayer\SLib23T1080071.BusinessLayer.csproj" />
+    <ProjectReference Include="..\Slib23T1080071.DataLayer.Interfaces\SLib23T1080071.DataLayer.Interfaces.csproj" />
+    <ProjectReference Include="..\Slib23T1080071.DataLayer.MySQL\SLib23T1080071.DataLayer.MySQL.csproj" />
+    <ProjectReference Include="..\Slib23T1080071.Models\SLib23T1080071.Models.csproj" />
+  </ItemGroup>
+
+</Project>

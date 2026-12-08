@@ -1,0 +1,108 @@
+﻿@model SLib23T1080001.Models.Entities.Employee
+
+@{
+    ViewData["Title"] = ViewBag.Title ?? "Thông tin nhân viên";
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">@ViewData["Title"]</h4>
+
+    <div class="card shadow-sm border">
+        <div class="card-header bg-light py-2">
+            <span class="text-secondary"><i class="bi bi-person-workspace me-1"></i> Hồ sơ nhân viên</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="SaveData" method="post">
+                @Html.AntiForgeryToken()
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger py-2 mb-3">
+                        <div asp-validation-summary="All" class="small mb-0"></div>
+                    </div>
+                }
+
+                <input type="hidden" asp-for="EmployeeId" />
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="LastName" class="form-label">Họ đệm <span class="text-danger">*</span></label>
+                        <input asp-for="LastName" class="form-control" placeholder="VD: Nguyễn Văn..." />
+                        <span asp-validation-for="LastName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="FirstName" class="form-label">Tên <span class="text-danger">*</span></label>
+                        <input asp-for="FirstName" class="form-control" placeholder="VD: An..." />
+                        <span asp-validation-for="FirstName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="DateOfBirth" class="form-label">Ngày sinh</label>
+                        <input asp-for="DateOfBirth" type="date" class="form-control" />
+                        <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="Email" class="form-label">Email <span class="text-danger">*</span></label>
+                        <input asp-for="Email" type="email" class="form-control" placeholder="Nhập địa chỉ email..." />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="Phone" class="form-label">Số điện thoại</label>
+                        <input asp-for="Phone" class="form-control" placeholder="Nhập số điện thoại..." />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mt-3 mt-md-0">
+                        <label asp-for="Password" class="form-label">
+                            Mật khẩu
+                            @if (Model.EmployeeId == 0)
+                            {
+                                <span class="text-danger">*</span>
+                            }
+                        </label>
+                        <input asp-for="Password" type="password" class="form-control"
+                               placeholder="@(Model.EmployeeId == 0 ? "Nhập mật khẩu khởi tạo..." : "Để trống nếu không đổi mật khẩu")" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label">Địa chỉ</label>
+                    <input asp-for="Address" class="form-control" placeholder="Nhập địa chỉ nhân viên..." />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label d-block">Đang làm việc</label>
+                    <div class="form-check form-switch d-inline-block">
+                        <input asp-for="IsWorking" class="form-check-input" type="checkbox" role="switch" id="IsWorkingSwitch" />
+                        <label class="form-check-label" for="IsWorkingSwitch">Có</label>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2">
+                    <button type="submit" class="btn btn-primary px-3">
+                        <i class="bi bi-save me-1"></i> Lưu
+                    </button>
+                    <a asp-action="Index" class="btn btn-secondary px-3">
+                        <i class="bi bi-x-lg me-1"></i> Bỏ qua
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .validation-summary-errors ul {
+        margin-bottom: 0;
+        padding-left: 1.2rem;
+    }
+</style>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

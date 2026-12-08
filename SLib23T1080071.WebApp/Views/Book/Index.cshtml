@@ -1,0 +1,191 @@
+﻿@model IEnumerable<SLib23T1080001.Models.DTOs.BookDTO>
+
+@{
+    ViewData["Title"] = "Quản lý đầu sách";
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int totalCount = ViewBag.TotalCount ?? 0;
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-3 fw-normal">Quản lý đầu sách</h4>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Thanh Tìm kiếm & Lọc đa tiêu chí -->
+    <div class="card shadow-sm border mb-3">
+        <div class="card-body py-2 px-3 bg-light">
+            <form asp-action="Index" method="get" class="row g-2 align-items-center">
+                <div class="col-md-2">
+                    <select name="categoryId" asp-items="ViewBag.Categories" class="form-select form-select-sm">
+                        <option value="">-- Tất cả phân loại --</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <select name="publisherId" asp-items="ViewBag.Publishers" class="form-select form-select-sm">
+                        <option value="">-- Tất cả NXB --</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <select name="languageId" asp-items="ViewBag.Languages" class="form-select form-select-sm">
+                        <option value="">-- Tất cả ngôn ngữ --</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="searchTerm" value="@ViewBag.SearchTerm" class="form-control"
+                               placeholder="Nhập tên sách, phụ đề hoặc tên tác giả..." />
+                        <button type="submit" class="btn btn-primary px-3">
+                            <i class="bi bi-search me-1"></i> Tìm kiếm
+                        </button>
+                    </div>
+                </div>
+
+                <div class="col-md-2 text-md-end">
+                    <a asp-action="Create" class="btn btn-success btn-sm px-3 w-100 w-md-auto">
+                        <i class="bi bi-plus-lg me-1"></i> Bổ sung
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bảng hiển thị danh sách Đầu sách (1 đầu sách / 1 dòng) -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white mb-2" style="font-size: 0.9rem;">
+            <thead class="table-light">
+                <tr>
+                    <th style="min-width: 240px;">Tên đầu sách</th>
+                    <th style="width: 180px;">Tác giả</th>
+                    <th style="width: 170px;">Phân loại</th>
+                    <th style="width: 150px;">Nhà xuất bản</th>
+                    <th class="text-center" style="width: 100px;">Ngôn ngữ</th>
+                    <th class="text-center" style="width: 105px;">Trạng thái</th>
+                    <th class="text-center" style="width: 165px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr class="@(item.IsActive ? "" : "table-secondary text-muted")">
+                            <td>
+                                <div class="fw-bold @(item.IsActive ? "text-dark" : "")">@item.Title</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Subtitle) || item.PublicationYear.HasValue)
+                                {
+                                    <small class="text-muted">
+                                        @item.Subtitle
+                                        @(item.PublicationYear.HasValue ? $"({item.PublicationYear})" : "")
+                                    </small>
+                                }
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(item.AuthorNames) ? "-" : item.AuthorNames)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.CategoryNames) ? "-" : item.CategoryNames)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.PublisherName) ? "-" : item.PublisherName)</td>
+                            <td class="text-center">@(string.IsNullOrWhiteSpace(item.LanguageName) ? "-" : item.LanguageName)</td>
+                            <td class="text-center">
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge rounded-pill bg-success px-2">Hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill bg-dark px-2">Ngừng dùng</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a asp-controller="BookCopy" asp-action="Index" asp-route-bookId="@item.BookId"
+                                       class="btn btn-outline-primary px-2" title="Quản lý bản sao sách (BookCopy)">
+                                        <i class="bi bi-journals"></i> <span class="badge bg-primary">@item.CopyCount</span>
+                                    </a>
+                                    <a asp-action="Edit" asp-route-id="@item.BookId"
+                                       class="btn btn-outline-secondary px-2" title="Cập nhật đầu sách">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+                                    @if (item.IsActive)
+                                    {
+                                        <a asp-action="Delete" asp-route-id="@item.BookId"
+                                           class="btn btn-outline-danger px-2" title="Xóa mềm đầu sách">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary px-2" disabled title="Đã ngừng sử dụng">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Không tìm thấy dữ liệu đầu sách phù hợp.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Thanh Phân trang -->
+    @if (totalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <small class="text-muted">Hiển thị trang @currentPage / @totalPages (Tổng số @totalCount đầu sách)</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage - 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-categoryId="@ViewBag.CategoryId"
+                           asp-route-publisherId="@ViewBag.PublisherId"
+                           asp-route-languageId="@ViewBag.LanguageId">Trước</a>
+                    </li>
+
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        <li class="page-item @(i == currentPage ? "active" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-page="@i"
+                               asp-route-searchTerm="@ViewBag.SearchTerm"
+                               asp-route-categoryId="@ViewBag.CategoryId"
+                               asp-route-publisherId="@ViewBag.PublisherId"
+                               asp-route-languageId="@ViewBag.LanguageId">@i</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-page="@(currentPage + 1)"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-categoryId="@ViewBag.CategoryId"
+                           asp-route-publisherId="@ViewBag.PublisherId"
+                           asp-route-languageId="@ViewBag.LanguageId">Sau</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>

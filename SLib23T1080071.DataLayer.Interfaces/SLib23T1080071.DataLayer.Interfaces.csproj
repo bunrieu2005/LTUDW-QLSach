@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Nếu thư mục con vẫn là SLib23T1080071.Models thì giữ nguyên; nếu đã đổi folder thành SLib23T1080071.Models thì sửa lại trước dấu \ -->
+    <ProjectReference Include="..\SLib23T1080071.Models\SLib23T1080071.Models.csproj" />
+  </ItemGroup>
+
+</Project>
