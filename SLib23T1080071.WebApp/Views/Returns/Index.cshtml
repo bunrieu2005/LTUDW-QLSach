@@ -1,33 +1,49 @@
-﻿@{
+﻿@model IEnumerable<SLib23T1080001.Models.DTOs.LoanRowDTO>
+@{
     ViewData["Title"] = "Quản lý trả sách";
 }
 
-<div class="card m-3">
-    <div class="card-header"><h5 class="mb-0">Tìm sách cần trả</h5></div>
-    <div class="card-body">
-        <div class="input-group">
-            <input type="text" class="form-control" placeholder="Nhập mã phiếu hoặc mã độc giả" />
-            <button type="button" class="btn btn-primary">Tìm</button>
-        </div>
-    </div>
-</div>
+<div class="m-3">
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-info">@TempData["Message"]</div>
+    }
 
-<div class="card m-3">
-    <div class="card-header"><h5 class="mb-0">Sách đang mượn</h5></div>
-    <div class="card-body table-responsive">
-        <table class="table table-bordered table-hover">
-            <thead>
-                <tr><th>Mã phiếu</th><th>Độc giả</th><th>Sách</th><th>Hạn trả</th><th>Thao tác</th></tr>
-            </thead>
-            <tbody>
+    <form asp-controller="Returns" asp-action="Index" method="get" class="input-group mb-3">
+        <input name="keyword" value="@ViewData["Keyword"]" class="form-control" placeholder="Mã phiếu, tên độc giả hoặc mã vạch" />
+        <button type="submit" class="btn btn-primary">Tìm</button>
+    </form>
+
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Hạn trả</th><th>Trả sách</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var x in Model)
+            {
                 <tr>
-                    <td>PM001</td>
-                    <td>Nguyễn Văn A</td>
-                    <td>Lập trình C#</td>
-                    <td>15/12/2026</td>
-                    <td><button type="button" class="btn btn-sm btn-success">Trả sách</button></td>
+                    <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
+                    <td>
+                        @x.DueAt.ToString("dd/MM/yyyy")
+                        @if (x.DueAt.Date < DateTime.Today)
+                        {
+                            <span class="badge bg-danger">Quá hạn</span>
+                        }
+                    </td>
+                    <td>
+                        <form asp-controller="Returns" asp-action="Return" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="loanItemId" value="@x.LoanItemId" />
+                            <select name="condition" class="form-select form-select-sm">
+                                <option value="Good">Tốt</option>
+                                <option value="New">Mới</option>
+                                <option value="Fair">Khá</option>
+                                <option value="Damaged">Hư hỏng</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-success">Trả</button>
+                        </form>
+                    </td>
                 </tr>
-            </tbody>
-        </table>
-    </div>
+            }
+        </tbody>
+    </table>
 </div>

@@ -1,7 +1,10 @@
 {
   "ExpandedNodes": [
-    ""
+    "",
+    "\\SLib23T1080071.WebApp",
+    "\\SLib23T1080071.WebApp\\Views",
+    "\\SLib23T1080071.WebApp\\Views\\Returns"
   ],
-  "SelectedNode": "\\SLib23T1080071.sln",
+  "SelectedNode": "\\SLib23T1080071.WebApp\\Views\\Returns\\Index.cshtml",
   "PreviewInSolutionExplorer": false
 }

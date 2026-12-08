@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "bNDiNMKpY7s=",
+  "dgSpecHash": "sw12NGcpVQw=",
   "success": true,
-  "projectFilePath": "E:\\SLib23T1080071\\SLib23T1080071.WebApp\\SLib23T1080071.WebApp.csproj",
+  "projectFilePath": "C:\\Users\\Admin\\source\\repos\\bunrieu2005\\LTUDW-QLSach\\SLib23T1080071.WebApp\\SLib23T1080071.WebApp.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Admin\\.nuget\\packages\\dapper\\2.1.89\\dapper.2.1.89.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\microsoft.bcl.cryptography\\8.0.0\\microsoft.bcl.cryptography.8.0.0.nupkg.sha512",
