@@ -64,6 +64,9 @@ builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<IReturnRepository, ReturnRepository>();
 builder.Services.AddScoped<ReturnService>();
 
+builder.Services.AddScoped<IBookCopyRepository, BookCopyRepository>();
+builder.Services.AddScoped<BookCopyService>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
