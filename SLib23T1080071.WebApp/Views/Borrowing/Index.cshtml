@@ -2,37 +2,51 @@
 @{
     ViewData["Title"] = "Quản lý mượn sách";
 }
+<partial name="_HuscStyle" />
 
-<div class="m-3">
+<div class="husc">
+    <div class="husc-title"><h4>Quản lý mượn sách</h4></div>
     @if (TempData["Message"] != null)
     {
         <div class="alert alert-info">@TempData["Message"]</div>
     }
 
-    <form asp-controller="Borrowing" asp-action="Borrow" method="post" class="row g-3 mb-4">
-        <div class="col-md-5">
-            <input name="memberCode" class="form-control" placeholder="Mã độc giả" required />
-        </div>
-        <div class="col-md-5">
-            <input name="barcode" class="form-control" placeholder="Mã vạch sách" required />
-        </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-primary">Cho mượn</button>
-        </div>
-    </form>
+    <div class="husc-card">
+        <h6>Lập phiếu mượn</h6>
+        <form asp-controller="Borrowing" asp-action="Borrow" method="post" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label" for="memberCode">Mã độc giả</label>
+                <input id="memberCode" name="memberCode" class="form-control" required />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="barcode">Mã vạch sách</label>
+                <input id="barcode" name="barcode" class="form-control" required />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-husc w-100">Cho mượn</button>
+            </div>
+        </form>
+    </div>
 
-    <table class="table table-bordered table-hover">
-        <thead>
-            <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th></tr>
-        </thead>
-        <tbody>
-            @foreach (var x in Model)
-            {
-                <tr>
-                    <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
-                    <td>@x.BorrowedAt.ToString("dd/MM/yyyy")</td><td>@x.DueAt.ToString("dd/MM/yyyy")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <div class="husc-card table-responsive">
+        <h6>Sách đang mượn (@Model.Count())</h6>
+        <table class="table table-bordered table-hover mb-0">
+            <thead>
+                <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                    <tr>
+                        <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
+                        <td>@x.BorrowedAt.ToString("dd/MM/yyyy")</td><td>@x.DueAt.ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted">Chưa có sách đang mượn.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
