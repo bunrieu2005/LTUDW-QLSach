@@ -1,8 +1,76 @@
 ﻿@{
-    ViewBag.Title = "Home Page";
+    ViewData["Title"] = "Trang chủ";
+
+    var data = new[]
+    {
+        (Name: "Nhà xuất bản", Controller: "Publisher", Icon: "bi-building"),
+        (Name: "Tác giả", Controller: "Author", Icon: "bi-pen"),
+        (Name: "Phân loại sách", Controller: "Category", Icon: "bi-tags"),
+        (Name: "Ngôn ngữ", Controller: "Language", Icon: "bi-translate"),
+        (Name: "Phân loại độc giả", Controller: "MemberType", Icon: "bi-person-badge"),
+        (Name: "Nơi lưu trữ sách", Controller: "Location", Icon: "bi-geo-alt")
+    };
+
+    var business = new[]
+    {
+        (Name: "Quản lý sách", Controller: "Book", Icon: "bi-book"),
+        (Name: "Quản lý độc giả", Controller: "Member", Icon: "bi-people"),
+        (Name: "Quản lý nhân viên", Controller: "Employee", Icon: "bi-person-workspace"),
+        (Name: "Quản lý mượn sách", Controller: "Borrowing", Icon: "bi-box-arrow-up-right"),
+        (Name: "Quản lý trả sách", Controller: "Returns", Icon: "bi-box-arrow-in-down-left")
+    };
+
+    var groups = new[]
+    {
+        (Title: "Quản lý dữ liệu", Items: data),
+        (Title: "Nghiệp vụ", Items: business)
+    };
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<style>
+    .home-tile {
+        display: block;
+        height: 100%;
+        padding: 28px 16px;
+        text-align: center;
+        text-decoration: none;
+        background: #fff;
+        color: #0b3d91;
+        border: 1px solid #dde3ee;
+        border-radius: 12px;
+        transition: .2s;
+    }
+
+    .home-tile i {
+        display: block;
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+    }
+
+    .home-tile:hover {
+        background: #0b3d91;
+        color: #fff;
+        transform: translateY(-4px);
+        box-shadow: 0 8px 18px rgba(11, 61, 145, .25);
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <h3 class="mb-4">Hệ thống quản lý thư viện</h3>
+
+    @foreach (var group in groups)
+    {
+        <h5 class="mb-3">@group.Title</h5>
+        <div class="row g-3 mb-4">
+            @foreach (var item in group.Items)
+            {
+                <div class="col-6 col-md-4 col-xl-2">
+                    <a class="home-tile" href="@Url.Action("Index", item.Controller)">
+                        <i class="bi @item.Icon"></i>
+                        <span class="fw-semibold">@item.Name</span>
+                    </a>
+                </div>
+            }
+        </div>
+    }
 </div>
