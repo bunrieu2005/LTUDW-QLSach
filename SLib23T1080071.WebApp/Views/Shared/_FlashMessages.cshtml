@@ -1,0 +1,34 @@
+@*
+    Hiển thị thông báo một lần (TempData) sau khi redirect: thành công / cảnh báo / lỗi.
+    Dòng đầu là tiêu đề, các dòng sau (ngăn bởi '\n') hiển thị dạng danh sách.
+*@
+@{
+    var flashes = new (string Key, string Css, string Icon)[]
+    {
+        (SLib23T1080001.WebApp.FlashMessages.SuccessKey, "alert-success", "bi-check-circle-fill"),
+        (SLib23T1080001.WebApp.FlashMessages.WarningKey, "alert-warning", "bi-exclamation-triangle-fill"),
+        (SLib23T1080001.WebApp.FlashMessages.ErrorKey, "alert-danger", "bi-x-circle-fill")
+    };
+}
+@foreach (var f in flashes)
+{
+    var text = TempData[f.Key] as string;
+    if (string.IsNullOrWhiteSpace(text))
+    {
+        continue;
+    }
+    var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    <div class="alert @f.Css alert-dismissible fade show no-print">
+        <i class="bi @f.Icon me-1"></i><strong>@lines[0]</strong>
+        @if (lines.Length > 1)
+        {
+            <ul class="mb-0 mt-1">
+                @foreach (var line in lines.Skip(1))
+                {
+                    <li>@line</li>
+                }
+            </ul>
+        }
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}

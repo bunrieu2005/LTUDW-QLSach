@@ -1,0 +1,168 @@
+@model SLib23T1080001.Models.DTOs.LoanDetailDTO
+@using SLib23T1080001.Models
+@{
+    // Trang in độc lập: không dùng layout chung (không có menu, header, footer).
+    Layout = null;
+    var h = Model.Header;
+    var dueDates = Model.Items.Select(x => x.DueAt.Date).Distinct().ToList();
+    var librarian = User.GetUserData()?.DisplayName;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <title>Phiếu mượn @h.LoanCode</title>
+    <style>
+        @@page { size: A5 portrait; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #e9ecef; color: #000; font-family: "Times New Roman", Times, serif; font-size: 13.5px; }
+        .sheet { width: 148mm; min-height: 210mm; margin: 0 auto 16px; padding: 10mm; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.18); }
+
+        .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #000; padding-bottom: 6px; }
+        .lib { display: flex; align-items: center; gap: 8px; }
+        .lib img { height: 42px; }
+        .lib .name { font-weight: bold; font-size: 14px; text-transform: uppercase; }
+        .lib .sub { font-size: 11.5px; }
+        .meta { text-align: right; font-size: 12.5px; line-height: 1.45; }
+
+        h1 { text-align: center; font-size: 19px; letter-spacing: .5px; margin: 14px 0 4px; }
+        .stamp { text-align: center; margin-bottom: 4px; }
+        .stamp span { display: inline-block; border: 2px solid #c00; color: #c00; font-weight: bold; padding: 1px 10px; transform: rotate(-4deg); }
+
+        table.info { margin: 8px 0 4px; border-collapse: collapse; }
+        table.info td { padding: 2px 6px 2px 0; vertical-align: top; }
+        table.info td:first-child { white-space: nowrap; }
+
+        table.items { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        table.items th, table.items td { border: 1px solid #000; padding: 4px 6px; }
+        table.items th { background: #efefef; }
+        .center { text-align: center; }
+
+        .total { margin-top: 6px; }
+        .rules { margin-top: 10px; font-size: 12px; }
+        .rules ol { margin: 3px 0 0 18px; padding: 0; }
+
+        .date-line { text-align: right; font-style: italic; margin-top: 14px; }
+        .sign { display: flex; justify-content: space-between; text-align: center; margin-top: 4px; }
+        .sign > div { width: 46%; }
+        .sign .space { height: 62px; }
+
+        .toolbar { text-align: center; padding: 12px; font-family: "Segoe UI", Arial, sans-serif; }
+        .toolbar button, .toolbar a { display: inline-block; margin: 0 4px; padding: 7px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; text-decoration: none; border: 1px solid #0b3d91; }
+        .toolbar button { background: #0b3d91; color: #fff; }
+        .toolbar a { background: #fff; color: #0b3d91; }
+
+        @@media print {
+            body { background: #fff; }
+            .toolbar { display: none; }
+            .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button type="button" onclick="window.print()">🖨 In phiếu</button>
+        <a href="@Url.Action("Details", new { id = h.LoanId })">Quay lại phiếu</a>
+    </div>
+
+    <div class="sheet">
+        <div class="head">
+            <div class="lib">
+                <img src="~/lib/adminlte/assets/img/Logo-ko-nen.png" alt="Logo" />
+                <div>
+                    <div class="name">Thư viện HUSC</div>
+                    <div class="sub">HUSC Library</div>
+                </div>
+            </div>
+            <div class="meta">
+                Số phiếu: <b>@h.LoanCode</b><br />
+                Ngày lập: @h.BorrowedAt.ToString("dd/MM/yyyy HH:mm")
+            </div>
+        </div>
+
+        <h1>PHIẾU MƯỢN SÁCH</h1>
+        @if (h.LoanStatus == "Cancelled")
+        {
+            <div class="stamp"><span>ĐÃ HỦY</span></div>
+        }
+
+        <table class="info">
+            <tr><td>Họ tên độc giả:</td><td><b>@h.FullName</b></td></tr>
+            <tr><td>Mã thẻ:</td><td>@h.MemberCode &nbsp;&nbsp;|&nbsp;&nbsp; Loại thẻ: @h.MemberTypeName</td></tr>
+            @if (!string.IsNullOrWhiteSpace(h.MemberPhone))
+            {
+                <tr><td>Điện thoại:</td><td>@h.MemberPhone</td></tr>
+            }
+            @if (!string.IsNullOrWhiteSpace(h.Notes))
+            {
+                <tr><td>Ghi chú:</td><td>@h.Notes</td></tr>
+            }
+        </table>
+
+        <table class="items">
+            <thead>
+                <tr>
+                    <th class="center" style="width: 34px;">STT</th>
+                    <th style="width: 26%;">Mã vạch</th>
+                    <th>Tên sách</th>
+                    <th class="center" style="width: 22%;">Hạn trả</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Model.Items.Count; i++)
+                {
+                    var x = Model.Items[i];
+                    <tr>
+                        <td class="center">@(i + 1)</td>
+                        <td>@x.Barcode</td>
+                        <td>
+                            @x.Title
+                            @if (x.ItemStatus != "Borrowed")
+                            {
+                                <i>(@DisplayText.ItemStatus(x.ItemStatus))</i>
+                            }
+                        </td>
+                        <td class="center">@x.DueAt.ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="total">
+            Tổng số: <b>@Model.Items.Count</b> cuốn.
+            @if (dueDates.Count == 1)
+            {
+                <text>Hạn trả: <b>@dueDates[0].ToString("dd/MM/yyyy")</b>.</text>
+            }
+        </div>
+
+        <div class="rules">
+            <b>Lưu ý:</b>
+            <ol>
+                <li>Độc giả kiểm tra sách trước khi nhận và giữ gìn sách cẩn thận.</li>
+                <li>Trả sách đúng hạn. Độc giả còn giữ sách quá hạn sẽ không được mượn thêm cho đến khi trả đủ.</li>
+                <li>Làm mất hoặc hư hỏng sách phải báo ngay cho thư viện và bồi thường theo quy định.</li>
+            </ol>
+        </div>
+
+        <div class="date-line">Ngày @h.BorrowedAt.Day tháng @h.BorrowedAt.Month năm @h.BorrowedAt.Year</div>
+        <div class="sign">
+            <div>
+                <b>Độc giả</b><br /><i>(Ký, ghi rõ họ tên)</i>
+                <div class="space"></div>
+                @h.FullName
+            </div>
+            <div>
+                <b>Thủ thư</b><br /><i>(Ký, ghi rõ họ tên)</i>
+                <div class="space"></div>
+                @librarian
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tự mở hộp thoại in khi trang tải xong.
+        window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+    </script>
+</body>
+</html>

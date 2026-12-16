@@ -25,6 +25,43 @@
         "Damaged" => "Hư hỏng",
         _ => s
     };
+
+    // Các ô nhập dùng chung cho form thêm 1 bản và form thêm hàng loạt.
+    // (Phải là async Task vì bên trong có tag helper <select>/<option>.)
+    async Task CommonFields()
+    {
+        <div class="col-md-3">
+            <label class="form-label">Vị trí</label>
+            <select name="LocationId" class="form-select">
+                <option value="">-- Chưa xếp --</option>
+                @foreach (var l in Model.Locations)
+                {
+                    <option value="@l.LocationId">@l.LocationName</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Ngày nhập</label>
+            <input name="AcquisitionDate" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Giá nhập</label>
+            <input name="AcquisitionPrice" type="number" min="0" step="1000" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Tình trạng</label>
+            <select name="CopyCondition" class="form-select">
+                <option value="Good">Tốt</option>
+                <option value="New">Mới</option>
+                <option value="Fair">Khá</option>
+                <option value="Damaged">Hư hỏng</option>
+            </select>
+        </div>
+        <div class="col-md-10">
+            <label class="form-label">Ghi chú</label>
+            <input name="Notes" class="form-control" maxlength="500" />
+        </div>
+    }
 }
 
 <div class="container-fluid mt-3 px-4">
@@ -43,56 +80,117 @@
     }
 
     <div class="card shadow-sm mb-4" style="max-width: none;">
-        <div class="card-header bg-light">Thêm bản sao mới</div>
-        <div class="card-body">
-            <form asp-action="Add" method="post" class="row g-3">
-                <input type="hidden" name="BookId" value="@Model.BookId" />
-                <div class="col-md-3">
-                    <label class="form-label">Mã vạch <span class="text-danger">*</span></label>
-                    <input name="Barcode" class="form-control" maxlength="50" required />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Vị trí</label>
-                    <select name="LocationId" class="form-select">
-                        <option value="">-- Chưa xếp --</option>
-                        @foreach (var l in Model.Locations)
-                        {
-                            <option value="@l.LocationId">@l.LocationName</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Ngày nhập</label>
-                    <input name="AcquisitionDate" type="date" class="form-control" />
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Giá nhập</label>
-                    <input name="AcquisitionPrice" type="number" min="0" step="1000" class="form-control" />
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Tình trạng</label>
-                    <select name="CopyCondition" class="form-select">
-                        <option value="Good">Tốt</option>
-                        <option value="New">Mới</option>
-                        <option value="Fair">Khá</option>
-                        <option value="Damaged">Hư hỏng</option>
-                    </select>
-                </div>
-                <div class="col-md-10">
-                    <label class="form-label">Ghi chú</label>
-                    <input name="Notes" class="form-control" maxlength="500" />
-                </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">Thêm</button>
-                </div>
-            </form>
+        <div class="card-header bg-light">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabAddOne" type="button" role="tab">
+                        <i class="bi bi-plus-lg me-1"></i>Thêm 1 bản sao
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAddMany" type="button" role="tab">
+                        <i class="bi bi-list-ol me-1"></i>Thêm hàng loạt
+                    </button>
+                </li>
+            </ul>
         </div>
+        <div class="card-body tab-content">
+            @* ===== Thêm 1 bản sao ===== *@
+            <div class="tab-pane fade show active" id="tabAddOne" role="tabpanel">
+                <form asp-action="Add" method="post" class="row g-3">
+                    <input type="hidden" name="BookId" value="@Model.BookId" />
+                    <div class="col-md-3">
+                        <label class="form-label">Mã vạch <span class="text-danger">*</span></label>
+                        <input name="Barcode" class="form-control" maxlength="50" required />
+                    </div>
+                    @{ await CommonFields(); }
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Thêm</button>
+                    </div>
+                </form>
+            </div>
+
+            @* ===== Thêm hàng loạt ===== *@
+            <div class="tab-pane fade" id="tabAddMany" role="tabpanel">
+                <div class="row g-2 align-items-end mb-3 p-2 bg-light rounded border">
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Tiền tố</label>
+                        <input id="genPrefix" class="form-control form-control-sm" maxlength="40" value="B@(Model.BookId)-" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Số bắt đầu</label>
+                        <input id="genStart" type="number" min="0" class="form-control form-control-sm" value="@(Model.Copies.Count + 1)" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Số lượng</label>
+                        <input id="genQty" type="number" min="1" max="500" class="form-control form-control-sm" value="10" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Số chữ số</label>
+                        <input id="genDigits" type="number" min="0" max="10" class="form-control form-control-sm" value="3" />
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" id="btnGenerate" class="btn btn-sm btn-outline-primary w-100">
+                            <i class="bi bi-lightning-charge me-1"></i>Sinh danh sách mã
+                        </button>
+                    </div>
+                </div>
+
+                <form asp-action="AddMany" method="post" class="row g-3">
+                    <input type="hidden" name="BookId" value="@Model.BookId" />
+                    <div class="col-12">
+                        <label class="form-label">
+                            Danh sách mã vạch <span class="text-danger">*</span>
+                            <span class="text-muted small">(mỗi dòng một mã, hoặc cách nhau bằng dấu phẩy; tối đa 500 mã)</span>
+                        </label>
+                        <textarea id="bulkBarcodes" name="barcodes" rows="6" class="form-control font-monospace" required
+                                  placeholder="VD:&#10;B12-001&#10;B12-002&#10;B12-003"></textarea>
+                        <div class="form-text">Số mã hợp lệ: <strong id="bulkCount">0</strong>. Mã đã tồn tại sẽ được bỏ qua.</div>
+                    </div>
+                    @{ await CommonFields(); }
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Thêm tất cả</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* Form xóa hàng loạt: các checkbox trong bảng gắn vào form này qua thuộc tính form="bulkDeleteForm" *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <div class="input-group input-group-sm" style="max-width: 320px;">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input id="copySearch" type="search" class="form-control" placeholder="Tìm mã vạch, vị trí, ghi chú..." autocomplete="off" />
+        </div>
+        <select id="statusFilter" class="form-select form-select-sm" style="max-width: 180px;">
+            <option value="">Tất cả trạng thái</option>
+            <option value="Available">Sẵn sàng</option>
+            <option value="OnLoan">Đang mượn</option>
+            <option value="Reserved">Đã giữ chỗ</option>
+            <option value="Lost">Mất</option>
+            <option value="Withdrawn">Thanh lý</option>
+        </select>
+        <span id="matchInfo" class="text-muted small"></span>
+
+        <form id="bulkDeleteForm" asp-action="DeleteMany" method="post" class="d-flex align-items-center gap-2 ms-auto">
+            <input type="hidden" name="bookId" value="@Model.BookId" />
+            <button id="btnSelectVisible" type="button" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-check2-all me-1"></i>Chọn tất cả kết quả
+            </button>
+            <button id="btnClearSelection" type="button" class="btn btn-sm btn-outline-secondary">Bỏ chọn</button>
+            <button id="btnBulkDelete" type="submit" class="btn btn-sm btn-danger" disabled>
+                <i class="bi bi-trash me-1"></i>Xóa đã chọn (<span id="selectedCount">0</span>)
+            </button>
+        </form>
     </div>
 
     <div class="table-responsive">
         <table class="table table-hover align-middle bg-white" style="font-size: .9rem;">
             <thead>
                 <tr>
+                    <th style="width: 36px;">
+                        <input type="checkbox" id="checkAll" class="form-check-input" title="Chọn tất cả dòng đang hiển thị" />
+                    </th>
                     <th>Mã vạch</th><th>Vị trí</th><th>Ngày nhập</th><th>Giá nhập</th>
                     <th>Tình trạng</th><th>Trạng thái</th><th>Ghi chú</th><th style="width: 230px;">Thao tác</th>
                 </tr>
@@ -100,7 +198,12 @@
             <tbody>
                 @foreach (var x in Model.Copies)
                 {
-                    <tr>
+                    var searchText = $"{x.Barcode} {x.LocationName} {x.Notes}".ToLowerInvariant();
+                    <tr class="copy-row" data-status="@x.CopyStatus" data-search="@searchText">
+                        <td>
+                            <input type="checkbox" class="form-check-input copy-check" name="copyIds" value="@x.BookCopyId"
+                                   form="bulkDeleteForm" disabled="@(x.CopyStatus == "OnLoan")" />
+                        </td>
                         <td class="fw-bold">@x.Barcode</td>
                         <td>@(x.LocationName ?? "-")</td>
                         <td>@(x.AcquisitionDate.HasValue ? x.AcquisitionDate.Value.ToString("dd/MM/yyyy") : "-")</td>
@@ -138,11 +241,133 @@
                 }
                 @if (!Model.Copies.Any())
                 {
-                    <tr><td colspan="8" class="text-center text-muted py-4">Sách này chưa có bản sao nào.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted py-4">Sách này chưa có bản sao nào.</td></tr>
                 }
+                <tr id="noMatchRow" class="d-none"><td colspan="9" class="text-center text-muted py-4">Không có bản sao nào khớp điều kiện lọc.</td></tr>
             </tbody>
         </table>
     </div>
 
     <a asp-controller="Book" asp-action="Index" class="btn btn-secondary">Quay lại danh sách sách</a>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // ===== Tìm kiếm / lọc + xóa hàng loạt =====
+            const MAX_DELETE = @SLib23T1080001.BusinessLayer.BookCopyService.MaxBulkDeleteItems;
+            const rows = Array.from(document.querySelectorAll('tr.copy-row'));
+            const searchBox = document.getElementById('copySearch');
+            const statusFilter = document.getElementById('statusFilter');
+            const matchInfo = document.getElementById('matchInfo');
+            const noMatchRow = document.getElementById('noMatchRow');
+            const checkAll = document.getElementById('checkAll');
+            const btnBulkDelete = document.getElementById('btnBulkDelete');
+            const selectedCount = document.getElementById('selectedCount');
+            let lastClicked = null;
+
+            const allChecks = () => rows.map(r => r.querySelector('.copy-check'));
+            // Checkbox chọn được = dòng đang hiển thị và không bị khóa (đang mượn).
+            const visibleChecks = () => rows
+                .filter(r => !r.classList.contains('d-none'))
+                .map(r => r.querySelector('.copy-check'))
+                .filter(c => !c.disabled);
+            const checkedCount = () => allChecks().filter(c => c.checked).length;
+
+            function refreshSelection() {
+                const visible = visibleChecks();
+                const visibleChecked = visible.filter(c => c.checked).length;
+                const n = checkedCount();
+                selectedCount.textContent = n;
+                btnBulkDelete.disabled = n === 0;
+                checkAll.checked = visible.length > 0 && visibleChecked === visible.length;
+                checkAll.indeterminate = visibleChecked > 0 && visibleChecked < visible.length;
+                checkAll.disabled = visible.length === 0;
+            }
+
+            function setVisibleChecked(value) {
+                visibleChecks().forEach(c => c.checked = value);
+                refreshSelection();
+            }
+
+            function applyFilter() {
+                const term = searchBox.value.trim().toLowerCase();
+                const status = statusFilter.value;
+                let shown = 0;
+                rows.forEach(r => {
+                    const match = (!term || r.dataset.search.includes(term)) && (!status || r.dataset.status === status);
+                    r.classList.toggle('d-none', !match);
+                    // Dòng bị ẩn thì bỏ chọn để không xóa nhầm bản sao không nhìn thấy.
+                    if (!match) r.querySelector('.copy-check').checked = false;
+                    if (match) shown++;
+                });
+                noMatchRow.classList.toggle('d-none', shown > 0 || rows.length === 0);
+                matchInfo.textContent = (term || status) ? ('Tìm thấy ' + shown + '/' + rows.length + ' bản sao') : '';
+                lastClicked = null;
+                refreshSelection();
+            }
+
+            searchBox.addEventListener('input', applyFilter);
+            statusFilter.addEventListener('change', applyFilter);
+            checkAll.addEventListener('change', () => setVisibleChecked(checkAll.checked));
+            document.getElementById('btnSelectVisible').addEventListener('click', () => setVisibleChecked(true));
+            document.getElementById('btnClearSelection').addEventListener('click', function () {
+                allChecks().forEach(c => c.checked = false);
+                refreshSelection();
+            });
+
+            // Shift + click: chọn/bỏ chọn cả dải từ ô vừa tích trước đó.
+            allChecks().forEach(c => c.addEventListener('click', function (e) {
+                const visible = visibleChecks();
+                if (e.shiftKey && lastClicked && visible.includes(lastClicked)) {
+                    const a = visible.indexOf(lastClicked), b = visible.indexOf(c);
+                    visible.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => x.checked = c.checked);
+                }
+                lastClicked = c;
+                refreshSelection();
+            }));
+
+            document.getElementById('bulkDeleteForm').addEventListener('submit', function (e) {
+                const n = checkedCount();
+                if (n === 0) { e.preventDefault(); return; }
+                if (n > MAX_DELETE) {
+                    alert('Mỗi lần chỉ được xóa tối đa ' + MAX_DELETE + ' bản sao. Bạn đang chọn ' + n + '.');
+                    e.preventDefault();
+                    return;
+                }
+                if (!confirm('Xóa ' + n + ' bản sao đã chọn? Thao tác này không hoàn tác được.')) e.preventDefault();
+            });
+
+            refreshSelection();
+
+            // ===== Thêm hàng loạt =====
+            const textarea = document.getElementById('bulkBarcodes');
+            const bulkCount = document.getElementById('bulkCount');
+
+            function countBarcodes() {
+                const codes = textarea.value.split(/[\r\n,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                bulkCount.textContent = new Set(codes).size;
+            }
+            textarea.addEventListener('input', countBarcodes);
+
+            document.getElementById('btnGenerate').addEventListener('click', function () {
+                const prefix = document.getElementById('genPrefix').value.trim();
+                const start = parseInt(document.getElementById('genStart').value, 10);
+                const qty = parseInt(document.getElementById('genQty').value, 10);
+                const digits = parseInt(document.getElementById('genDigits').value, 10) || 0;
+
+                if (isNaN(start) || start < 0) { alert('Số bắt đầu không hợp lệ.'); return; }
+                if (isNaN(qty) || qty < 1 || qty > 500) { alert('Số lượng phải từ 1 đến 500.'); return; }
+
+                const codes = [];
+                for (let i = 0; i < qty; i++) {
+                    codes.push(prefix + String(start + i).padStart(digits, '0'));
+                }
+                if (codes.some(c => c.length > 50)) { alert('Mã vạch sinh ra dài quá 50 ký tự.'); return; }
+
+                textarea.value = codes.join('\n');
+                countBarcodes();
+            });
+        })();
+    </script>
+}

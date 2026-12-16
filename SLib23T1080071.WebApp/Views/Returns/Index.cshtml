@@ -1,59 +1,164 @@
-﻿@model IEnumerable<SLib23T1080001.Models.DTOs.LoanRowDTO>
+﻿@model SLib23T1080001.Models.DTOs.ReturnPageDTO
+@using SLib23T1080001.Models
+@using SLib23T1080001.BusinessLayer
 @{
-    ViewData["Title"] = "Quản lý trả sách";
+    ViewData["Title"] = "Trả sách";
+    int overdueCount = Model.Items.Count(x => x.OverdueDays > 0);
 }
 <partial name="_HuscStyle" />
 
 <div class="husc">
-    <div class="husc-title"><h4>Quản lý trả sách</h4></div>
-    @if (TempData["Message"] != null)
-    {
-        <div class="alert alert-info">@TempData["Message"]</div>
-    }
+    <div class="husc-title"><h4>Trả sách</h4></div>
+    <partial name="_FlashMessages" />
 
+    @* ===== Trả nhanh bằng mã vạch ===== *@
     <div class="husc-card">
-        <form asp-controller="Returns" asp-action="Index" method="get" class="input-group">
-            <input name="keyword" value="@ViewData["Keyword"]" class="form-control" placeholder="Mã phiếu, tên độc giả hoặc mã vạch" />
-            <button type="submit" class="btn btn-husc">Tìm</button>
+        <h6>Trả nhanh bằng mã vạch</h6>
+        <form asp-action="ReturnByBarcode" method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="keyword" value="@Model.Keyword" />
+            <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
+            <div class="col-md-6">
+                <label class="form-label" for="barcode">Mã vạch sách</label>
+                <input id="barcode" name="barcode" class="form-control" required autofocus autocomplete="off"
+                       placeholder="Quét mã vạch cuốn sách độc giả mang trả" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="condition">Tình trạng khi trả</label>
+                <select id="condition" name="condition" class="form-select">
+                    @foreach (var c in ReturnService.Conditions)
+                    {
+                        <option value="@c" selected="@(c == "Good")">@DisplayText.Condition(c)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-husc w-100"><i class="bi bi-box-arrow-in-left me-1"></i>Nhận trả</button>
+            </div>
         </form>
     </div>
 
-    <div class="husc-card table-responsive">
-        <table class="table table-bordered table-hover mb-0">
-            <thead>
-                <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Hạn trả</th><th>Trả sách</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var x in Model)
+    @* ===== Danh sách sách đang mượn ===== *@
+    <div class="husc-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h6 class="mb-0">
+                Sách đang mượn (@Model.Items.Count)
+                @if (overdueCount > 0)
                 {
+                    <span class="badge bg-danger">@overdueCount quá hạn</span>
+                }
+            </h6>
+            <form asp-action="Index" method="get" class="d-flex flex-wrap align-items-center gap-2">
+                <input name="keyword" value="@Model.Keyword" class="form-control form-control-sm" style="width: 280px;"
+                       placeholder="Mã phiếu, mã/tên độc giả, mã vạch, tên sách" />
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="overdueOnly" name="overdueOnly" value="true"
+                           checked="@Model.OverdueOnly" onchange="this.form.submit()" />
+                    <label class="form-check-label small" for="overdueOnly">Chỉ sách quá hạn</label>
+                </div>
+                <button type="submit" class="btn btn-sm btn-husc">Tìm</button>
+            </form>
+        </div>
+
+        @* Form trả nhiều cuốn: checkbox và ô tình trạng trong bảng gắn vào form này qua thuộc tính form="returnManyForm" *@
+        <form id="returnManyForm" asp-action="ReturnMany" method="post" class="d-flex align-items-center gap-2 mb-2">
+            <input type="hidden" name="keyword" value="@Model.Keyword" />
+            <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
+            <button id="btnReturnMany" type="submit" class="btn btn-sm btn-husc" disabled>
+                <i class="bi bi-check2-square me-1"></i>Trả các cuốn đã chọn (<span id="selectedCount">0</span>)
+            </button>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover mb-0">
+                <thead>
                     <tr>
-                        <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
-                        <td>
-                            @x.DueAt.ToString("dd/MM/yyyy")
-                            @if (x.DueAt.Date < DateTime.Today)
-                            {
-                                <span class="badge bg-danger">Quá hạn</span>
-                            }
-                        </td>
-                        <td>
-                            <form asp-controller="Returns" asp-action="Return" method="post" class="d-flex gap-2">
-                                <input type="hidden" name="loanItemId" value="@x.LoanItemId" />
-                                <select name="condition" class="form-select form-select-sm">
-                                    <option value="Good">Tốt</option>
-                                    <option value="New">Mới</option>
-                                    <option value="Fair">Khá</option>
-                                    <option value="Damaged">Hư hỏng</option>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-husc">Trả</button>
-                            </form>
-                        </td>
+                        <th style="width: 36px;"><input type="checkbox" id="checkAll" class="form-check-input" title="Chọn tất cả" /></th>
+                        <th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Hạn trả</th>
+                        <th style="width: 140px;">Tình trạng</th><th></th>
                     </tr>
-                }
-                @if (!Model.Any())
-                {
-                    <tr><td colspan="6" class="text-center text-muted">Không có sách nào cần trả.</td></tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var x in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <input type="checkbox" class="form-check-input item-check" name="loanItemIds" value="@x.LoanItemId" form="returnManyForm" />
+                            </td>
+                            <td><a asp-controller="Borrowing" asp-action="Details" asp-route-id="@x.LoanId">@x.LoanCode</a></td>
+                            <td>@x.FullName <div class="small text-muted">@x.MemberCode</div></td>
+                            <td class="fw-semibold">@x.Barcode</td>
+                            <td>@x.Title</td>
+                            <td>
+                                @x.DueAt.ToString("dd/MM/yyyy")
+                                @if (x.OverdueDays > 0)
+                                {
+                                    <span class="badge bg-danger">Quá hạn @x.OverdueDays ngày</span>
+                                }
+                            </td>
+                            <td>
+                                <select name="conditions[@x.LoanItemId]" form="returnManyForm" class="form-select form-select-sm">
+                                    @foreach (var c in ReturnService.Conditions)
+                                    {
+                                        <option value="@c" selected="@(c == (string.IsNullOrEmpty(x.CopyCondition) ? "Good" : x.CopyCondition))">@DisplayText.Condition(c)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td class="text-end">
+                                <form asp-action="ReportLost" method="post" class="d-inline" data-barcode="@x.Barcode" onsubmit="return askLost(this);">
+                                    <input type="hidden" name="loanItemId" value="@x.LoanItemId" />
+                                    <input type="hidden" name="notes" value="" />
+                                    <input type="hidden" name="keyword" value="@Model.Keyword" />
+                                    <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
+                                    <button type="submit" class="btn btn-sm btn-outline-dark" title="Báo mất">
+                                        <i class="bi bi-exclamation-octagon me-1"></i>Báo mất
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Items.Any())
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">Không có sách nào đang được mượn@(string.IsNullOrEmpty(Model.Keyword) && !Model.OverdueOnly ? "" : " khớp điều kiện tìm kiếm").</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Báo mất: hỏi ghi chú (có thể bỏ trống), bấm Hủy thì không gửi.
+        function askLost(form) {
+            const barcode = form.dataset.barcode;
+            const note = prompt('Báo mất cuốn ' + barcode + '?\nNhập ghi chú (có thể bỏ trống):', '');
+            if (note === null) return false;
+            form.querySelector('input[name="notes"]').value = note;
+            return true;
+        }
+
+        (function () {
+            const checks = Array.from(document.querySelectorAll('.item-check'));
+            const checkAll = document.getElementById('checkAll');
+            const btn = document.getElementById('btnReturnMany');
+            const countEl = document.getElementById('selectedCount');
+
+            function refresh() {
+                const n = checks.filter(c => c.checked).length;
+                countEl.textContent = n;
+                btn.disabled = n === 0;
+                checkAll.checked = checks.length > 0 && n === checks.length;
+                checkAll.indeterminate = n > 0 && n < checks.length;
+                checkAll.disabled = checks.length === 0;
+            }
+
+            checkAll.addEventListener('change', () => { checks.forEach(c => c.checked = checkAll.checked); refresh(); });
+            checks.forEach(c => c.addEventListener('change', refresh));
+            document.getElementById('returnManyForm').addEventListener('submit', function (e) {
+                const n = checks.filter(c => c.checked).length;
+                if (n === 0 || !confirm('Nhận trả ' + n + ' cuốn đã chọn?')) e.preventDefault();
+            });
+            refresh();
+        })();
+    </script>
+}

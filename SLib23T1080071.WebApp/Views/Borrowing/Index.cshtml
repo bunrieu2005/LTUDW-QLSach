@@ -1,52 +1,472 @@
-﻿@model IEnumerable<SLib23T1080001.Models.DTOs.LoanRowDTO>
+﻿@model SLib23T1080001.Models.DTOs.BorrowPageDTO
+@using SLib23T1080001.Models
+@using SLib23T1080001.BusinessLayer
 @{
-    ViewData["Title"] = "Quản lý mượn sách";
+    ViewData["Title"] = "Mượn sách";
+    var m = Model.Member;
+    var loans = Model.Loans;
+    string LoanBadge(string s) => s switch
+    {
+        "Active" => "bg-primary",
+        "Completed" => "bg-success",
+        "Cancelled" => "bg-secondary",
+        _ => "bg-light text-dark"
+    };
+    int firstPage = Math.Max(1, loans.Page - 3);
+    int lastPage = Math.Min(loans.TotalPages, loans.Page + 3);
 }
 <partial name="_HuscStyle" />
+<style>
+    .husc .stat { border: 1px solid #e5ecf6; border-radius: 10px; padding: .6rem .8rem; text-align: center; background: #f7f9fd; height: 100%; }
+    .husc .stat .num { font-size: 1.35rem; font-weight: 700; color: #0b3d91; line-height: 1.2; }
+    .husc .stat .lbl { font-size: .78rem; color: #6b7a90; }
+    .husc .stat.danger { background: #fdecec; border-color: #f5c2c2; }
+    .husc .stat.danger .num { color: #c62828; }
+    .husc dl.member-info dt { font-weight: 500; color: #6b7a90; }
+    .husc dl.member-info dd { margin-bottom: .45rem; }
+    .husc .table-sm td, .husc .table-sm th { padding: .45rem .6rem; }
+</style>
 
 <div class="husc">
-    <div class="husc-title"><h4>Quản lý mượn sách</h4></div>
-    @if (TempData["Message"] != null)
+    <div class="husc-title"><h4>Mượn sách</h4></div>
+    <partial name="_FlashMessages" />
+
+    @* ===== Bước 1: tra cứu độc giả ===== *@
+    <div class="husc-card">
+        <h6>1. Tra cứu độc giả</h6>
+        <form asp-action="Index" method="get" class="input-group">
+            <input name="memberCode" value="@Model.MemberCode" class="form-control" required autocomplete="off"
+                   placeholder="Nhập hoặc quét mã thẻ độc giả" autofocus="@(m == null)" />
+            <button type="submit" class="btn btn-husc"><i class="bi bi-search me-1"></i>Tra cứu</button>
+            @if (!string.IsNullOrEmpty(Model.MemberCode))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Làm mới</a>
+            }
+        </form>
+        @if (Model.MemberNotFound)
+        {
+            <div class="alert alert-warning mt-3 mb-0">Không tìm thấy độc giả có mã <strong>@Model.MemberCode</strong>.</div>
+        }
+    </div>
+
+    @if (m != null)
     {
-        <div class="alert alert-info">@TempData["Message"]</div>
+        @* ===== Thông tin độc giả + điều kiện mượn ===== *@
+        <div class="husc-card">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <h6>Thông tin độc giả</h6>
+                    <dl class="row member-info mb-0">
+                        <dt class="col-5">Mã thẻ</dt>
+                        <dd class="col-7 fw-semibold">@m.MemberCode</dd>
+                        <dt class="col-5">Họ tên</dt>
+                        <dd class="col-7">@m.FullName</dd>
+                        <dt class="col-5">Điện thoại</dt>
+                        <dd class="col-7">@(m.Phone ?? "-")</dd>
+                        <dt class="col-5">Loại thẻ</dt>
+                        <dd class="col-7">@m.TypeName</dd>
+                        <dt class="col-5">Trạng thái</dt>
+                        <dd class="col-7">
+                            <span class="badge ms-0 @(m.MemberStatus == "Active" ? "bg-success" : "bg-danger")">@DisplayText.MemberStatus(m.MemberStatus)</span>
+                        </dd>
+                        <dt class="col-5">Hết hạn thẻ</dt>
+                        <dd class="col-7">@(m.ExpiredAt?.ToString("dd/MM/yyyy") ?? "Không thời hạn")</dd>
+                    </dl>
+                </div>
+                <div class="col-lg-8">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="stat"><div class="num">@m.BorrowingCount/@m.MaxActiveLoans</div><div class="lbl">Đang mượn / tối đa</div></div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat @(m.OverdueCount > 0 ? "danger" : "")"><div class="num">@m.OverdueCount</div><div class="lbl">Cuốn quá hạn</div></div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat"><div class="num">@m.RemainingSlots</div><div class="lbl">Được mượn thêm</div></div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat"><div class="num">@m.LoanPeriodDays</div><div class="lbl">Ngày mượn / lượt</div></div>
+                        </div>
+                    </div>
+
+                    @if (!m.CanBorrow)
+                    {
+                        <div class="alert alert-danger">
+                            <strong><i class="bi bi-slash-circle me-1"></i>Không thể cho mượn:</strong>
+                            <ul class="mb-0 mt-1">
+                                @foreach (var reason in m.Blockers)
+                                {
+                                    <li>@reason</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    @if (m.CurrentItems.Any())
+                    {
+                        <div class="small fw-semibold text-secondary mb-1">Sách đang mượn</div>
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead><tr><th>Mã vạch</th><th>Sách</th><th>Phiếu</th><th>Hạn trả</th></tr></thead>
+                            <tbody>
+                                @foreach (var x in m.CurrentItems)
+                                {
+                                    <tr>
+                                        <td>@x.Barcode</td>
+                                        <td>@x.Title</td>
+                                        <td><a asp-action="Details" asp-route-id="@x.LoanId">@x.LoanCode</a></td>
+                                        <td>
+                                            @x.DueAt.ToString("dd/MM/yyyy")
+                                            @if (x.OverdueDays > 0)
+                                            {
+                                                <span class="badge bg-danger">Quá hạn @x.OverdueDays ngày</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <div class="text-muted small">Độc giả hiện không mượn cuốn nào.</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @* ===== Bước 2: lập phiếu (chỉ khi đủ điều kiện) ===== *@
+        @if (m.CanBorrow)
+        {
+            <div class="husc-card">
+                <h6>2. Lập phiếu mượn cho @m.FullName</h6>
+                <form id="borrowForm" asp-action="Borrow" method="post" class="row g-3">
+                    <input type="hidden" name="memberCode" value="@m.MemberCode" />
+                    @* Danh sách mã vạch đã chọn (mỗi dòng một mã) do JavaScript điền trước khi gửi *@
+                    <input type="hidden" name="barcodes" id="barcodes" />
+                    <div class="col-lg-8">
+                        <label class="form-label" for="bookSearch">Tìm sách hoặc quét mã vạch</label>
+                        <div class="position-relative">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                                <input id="bookSearch" class="form-control" autocomplete="off" autofocus
+                                       placeholder="Gõ tên sách, tác giả, ISBN... hoặc quét mã vạch rồi nhấn Enter" />
+                            </div>
+                            <div id="searchResults" class="list-group position-absolute w-100 shadow d-none"
+                                 style="z-index: 1050; max-height: 340px; overflow-y: auto;"></div>
+                        </div>
+                        <div id="pickMessage" class="small mt-1">&nbsp;</div>
+
+                        <table class="table table-sm table-bordered mt-2 mb-1">
+                            <thead>
+                                <tr><th style="width: 40px;">#</th><th>Mã vạch</th><th>Tên sách</th><th>Vị trí</th><th style="width: 44px;"></th></tr>
+                            </thead>
+                            <tbody id="selectedBody"></tbody>
+                        </table>
+                        <div class="form-text" id="barcodeHint">
+                            Đã chọn <span id="barcodeCount">0</span> / @m.RemainingSlots cuốn được mượn thêm
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <label class="form-label" for="notes">Ghi chú</label>
+                        <textarea id="notes" name="notes" rows="2" maxlength="@LoanService.MaxNotesLength" class="form-control">@TempData["Notes"]</textarea>
+                        <div class="mt-3 p-2 bg-light rounded border small">
+                            Ngày mượn: <strong>@DateTime.Today.ToString("dd/MM/yyyy")</strong><br />
+                            Hạn trả: <strong>@DateTime.Today.AddDays(m.LoanPeriodDays).ToString("dd/MM/yyyy")</strong> (@m.LoanPeriodDays ngày)
+                        </div>
+                        <button id="btnBorrow" type="submit" class="btn btn-husc w-100 mt-3" disabled><i class="bi bi-journal-plus me-1"></i>Lập phiếu mượn</button>
+                    </div>
+                </form>
+            </div>
+        }
+        else
+        {
+            <div class="husc-card">
+                <h6 class="text-secondary">2. Lập phiếu mượn</h6>
+                <div class="text-muted"><i class="bi bi-lock me-1"></i>Độc giả chưa đủ điều kiện mượn (xem lý do ở trên).</div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="husc-card">
+            <h6 class="text-secondary">2. Lập phiếu mượn</h6>
+            <div class="text-muted">
+                <i class="bi bi-arrow-up-circle me-1"></i>Nhập hoặc quét <strong>mã thẻ độc giả</strong> ở bước 1 rồi bấm "Tra cứu".
+                Hệ thống kiểm tra điều kiện của độc giả, sau đó form nhập mã vạch sách để cho mượn sẽ hiện ra tại đây.
+            </div>
+        </div>
     }
 
+    @* ===== Danh sách phiếu mượn ===== *@
     <div class="husc-card">
-        <h6>Lập phiếu mượn</h6>
-        <form asp-controller="Borrowing" asp-action="Borrow" method="post" class="row g-3 align-items-end">
-            <div class="col-md-5">
-                <label class="form-label" for="memberCode">Mã độc giả</label>
-                <input id="memberCode" name="memberCode" class="form-control" required />
-            </div>
-            <div class="col-md-5">
-                <label class="form-label" for="barcode">Mã vạch sách</label>
-                <input id="barcode" name="barcode" class="form-control" required />
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-husc w-100">Cho mượn</button>
-            </div>
-        </form>
-    </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h6 class="mb-0">Danh sách phiếu mượn (@loans.TotalCount)</h6>
+            <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2">
+                <input type="hidden" name="memberCode" value="@Model.MemberCode" />
+                <input name="keyword" value="@loans.Keyword" class="form-control form-control-sm" style="width: 240px;"
+                       placeholder="Mã phiếu, mã hoặc tên độc giả" />
+                <select name="status" class="form-select form-select-sm" style="width: 180px;">
+                    <option value="">Tất cả trạng thái</option>
+                    @foreach (var s in LoanService.LoanStatusFilters)
+                    {
+                        <option value="@s" selected="@(loans.Status == s)">@DisplayText.LoanStatus(s)</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-sm btn-husc">Lọc</button>
+            </form>
+        </div>
 
-    <div class="husc-card table-responsive">
-        <h6>Sách đang mượn (@Model.Count())</h6>
-        <table class="table table-bordered table-hover mb-0">
-            <thead>
-                <tr><th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var x in Model)
-                {
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover mb-0">
+                <thead>
                     <tr>
-                        <td>@x.LoanCode</td><td>@x.FullName</td><td>@x.Barcode</td><td>@x.Title</td>
-                        <td>@x.BorrowedAt.ToString("dd/MM/yyyy")</td><td>@x.DueAt.ToString("dd/MM/yyyy")</td>
+                        <th>Mã phiếu</th><th>Độc giả</th><th>Ngày mượn</th>
+                        <th class="text-center">Đang mượn / Tổng</th><th>Trạng thái</th><th></th>
                     </tr>
-                }
-                @if (!Model.Any())
-                {
-                    <tr><td colspan="6" class="text-center text-muted">Chưa có sách đang mượn.</td></tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var x in loans.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="Details" asp-route-id="@x.LoanId" class="fw-semibold">@x.LoanCode</a></td>
+                            <td>@x.FullName <div class="small text-muted">@x.MemberCode</div></td>
+                            <td>@x.BorrowedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-center">@x.BorrowingItems / @x.TotalItems</td>
+                            <td>
+                                <span class="badge ms-0 @LoanBadge(x.LoanStatus)">@DisplayText.LoanStatus(x.LoanStatus)</span>
+                                @if (x.OverdueItems > 0)
+                                {
+                                    <span class="badge bg-danger">@x.OverdueItems quá hạn</span>
+                                }
+                                @if (x.LostItems > 0)
+                                {
+                                    <span class="badge bg-dark">@x.LostItems báo mất</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Details" asp-route-id="@x.LoanId" class="btn btn-sm btn-outline-primary">Xem</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!loans.Items.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Không có phiếu mượn nào.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (loans.TotalPages > 1)
+        {
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm justify-content-end mb-0">
+                    <li class="page-item @(loans.Page <= 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-page="@(loans.Page - 1)" asp-route-keyword="@loans.Keyword"
+                           asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">&laquo;</a>
+                    </li>
+                    @for (int p = firstPage; p <= lastPage; p++)
+                    {
+                        <li class="page-item @(p == loans.Page ? "active" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@p" asp-route-keyword="@loans.Keyword"
+                               asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">@p</a>
+                        </li>
+                    }
+                    <li class="page-item @(loans.Page >= loans.TotalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-page="@(loans.Page + 1)" asp-route-keyword="@loans.Keyword"
+                           asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">&raquo;</a>
+                    </li>
+                </ul>
+            </nav>
+        }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // ===== Chọn sách nhanh khi lập phiếu =====
+        // - Gõ tên sách / tác giả / ISBN: hiện danh sách gợi ý (mỗi đầu sách gợi ý sẵn 1 bản đang sẵn sàng + vị trí kệ).
+        //   Dùng chuột hoặc phím mũi tên + Enter để chọn.
+        // - Quét mã vạch (máy quét gõ mã + Enter): kiểm tra mã và thêm thẳng vào phiếu.
+        (function () {
+            const form = document.getElementById('borrowForm');
+            if (!form) return;
+
+            const searchUrl = '@Url.Action("SearchBooks")';
+            const lookupUrl = '@Url.Action("LookupCopy")';
+            const remaining = @(m?.RemainingSlots ?? 0);
+            const borrowedBookIds = new Set(@Json.Serialize(m?.CurrentItems.Select(x => x.BookId) ?? Enumerable.Empty<int>()));
+            const prefill = @Json.Serialize(TempData["Barcodes"] as string ?? "");
+
+            const searchBox = document.getElementById('bookSearch');
+            const resultsBox = document.getElementById('searchResults');
+            const msg = document.getElementById('pickMessage');
+            const body = document.getElementById('selectedBody');
+            const hidden = document.getElementById('barcodes');
+            const countEl = document.getElementById('barcodeCount');
+            const hint = document.getElementById('barcodeHint');
+            const btn = document.getElementById('btnBorrow');
+
+            const selected = [];   // { barcode, bookId, title, locationName }
+            let results = [], active = -1, timer = null, seq = 0;
+
+            function showMsg(text, ok) {
+                msg.textContent = text || ' ';
+                msg.className = 'small mt-1 ' + (ok ? 'text-success' : 'text-danger');
+            }
+
+            function render() {
+                body.innerHTML = '';
+                if (selected.length === 0) {
+                    body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Chưa chọn cuốn nào</td></tr>';
+                }
+                selected.forEach(function (s, i) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = '<td></td><td class="fw-semibold"></td><td></td><td></td>' +
+                        '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Bỏ cuốn này"><i class="bi bi-x-lg"></i></button></td>';
+                    tr.children[0].textContent = i + 1;
+                    tr.children[1].textContent = s.barcode;
+                    tr.children[2].textContent = s.title;
+                    tr.children[3].textContent = s.locationName || '-';
+                    tr.querySelector('button').addEventListener('click', function () {
+                        selected.splice(i, 1);
+                        render();
+                        showMsg('');
+                        searchBox.focus();
+                    });
+                    body.appendChild(tr);
+                });
+
+                hidden.value = selected.map(s => s.barcode).join('\n');
+                countEl.textContent = selected.length;
+                const over = selected.length > remaining;
+                hint.classList.toggle('text-danger', over);
+                btn.disabled = selected.length === 0 || over;
+            }
+
+            // Thêm một cuốn vào phiếu (kiểm tra trước các quy tắc có thể kiểm tra ngay trên trình duyệt).
+            function add(item) {
+                if (selected.some(s => s.barcode.toUpperCase() === item.barcode.toUpperCase()))
+                    return showMsg(item.barcode + ' đã có trong phiếu.');
+                if (borrowedBookIds.has(item.bookId))
+                    return showMsg('Độc giả đang mượn một bản khác của "' + item.title + '".');
+                if (selected.some(s => s.bookId === item.bookId))
+                    return showMsg('"' + item.title + '" đã có trong phiếu (mỗi đầu sách chỉ mượn 1 bản).');
+                if (selected.length >= remaining)
+                    return showMsg('Độc giả chỉ được mượn thêm ' + remaining + ' cuốn.');
+                selected.push(item);
+                render();
+                showMsg('Đã thêm ' + item.barcode + ' – ' + item.title, true);
+            }
+
+            // Kiểm tra một mã vạch trên server; trả về true nếu mã tồn tại.
+            async function lookupAndAdd(barcode) {
+                const res = await fetch(lookupUrl + '?barcode=' + encodeURIComponent(barcode));
+                const d = await res.json();
+                if (!d.found) { showMsg(d.message); return false; }
+                if (!d.canLend) { showMsg(d.barcode + ' – ' + d.title + ': ' + d.message); return true; }
+                add({ barcode: d.barcode, bookId: d.bookId, title: d.title, locationName: d.locationName });
+                return true;
+            }
+
+            function hideResults() {
+                resultsBox.classList.add('d-none');
+                resultsBox.innerHTML = '';
+                results = [];
+                active = -1;
+            }
+
+            function renderResults() {
+                resultsBox.innerHTML = '';
+                if (results.length === 0) {
+                    resultsBox.innerHTML = '<div class="list-group-item small text-muted">Không tìm thấy sách phù hợp.</div>';
+                }
+                results.forEach(function (r, i) {
+                    const el = document.createElement('button');
+                    el.type = 'button';
+                    el.className = 'list-group-item list-group-item-action' + (i === active ? ' active' : '');
+                    el.disabled = !r.barcode;
+                    el.innerHTML = '<div class="d-flex justify-content-between align-items-center">' +
+                        '<strong class="r-title"></strong><span class="badge"></span></div><div class="small r-sub"></div>';
+                    el.querySelector('.r-title').textContent = r.title;
+                    const badge = el.querySelector('.badge');
+                    badge.textContent = r.availableCount > 0 ? 'Còn ' + r.availableCount + ' bản' : 'Hết sách';
+                    badge.className = 'badge ' + (r.availableCount > 0 ? 'bg-success' : 'bg-secondary');
+                    el.querySelector('.r-sub').textContent = [
+                        r.authors,
+                        r.isbn ? 'ISBN ' + r.isbn : null,
+                        r.barcode ? 'Lấy bản ' + r.barcode + (r.locationName ? ' – kệ ' + r.locationName : '') : null
+                    ].filter(Boolean).join(' · ');
+                    // mousedown + preventDefault: chọn được trước khi ô tìm kiếm mất focus.
+                    el.addEventListener('mousedown', function (e) { e.preventDefault(); pick(i); });
+                    resultsBox.appendChild(el);
+                });
+                resultsBox.classList.remove('d-none');
+            }
+
+            function pick(i) {
+                const r = results[i];
+                if (!r || !r.barcode) return;
+                add({ barcode: r.barcode, bookId: r.bookId, title: r.title, locationName: r.locationName });
+                searchBox.value = '';
+                hideResults();
+                searchBox.focus();
+            }
+
+            searchBox.addEventListener('input', function () {
+                clearTimeout(timer);
+                const q = searchBox.value.trim();
+                if (q.length < 2) { seq++; hideResults(); return; }
+                timer = setTimeout(async function () {
+                    const mySeq = ++seq;
+                    const res = await fetch(searchUrl + '?q=' + encodeURIComponent(q));
+                    const data = await res.json();
+                    if (mySeq !== seq) return;           // đã có lượt gõ mới hơn
+                    results = data;
+                    active = -1;
+                    renderResults();
+                }, 250);
+            });
+
+            searchBox.addEventListener('keydown', async function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    if (!results.length) return;
+                    e.preventDefault();
+                    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+                    renderResults();
+                } else if (e.key === 'Escape') {
+                    hideResults();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();                    // không gửi form khi nhấn Enter
+                    if (active >= 0) { pick(active); return; }
+                    const q = searchBox.value.trim();
+                    if (!q) return;
+                    clearTimeout(timer);
+                    seq++;                                 // hủy lượt tìm đang chờ
+                    const isBarcode = await lookupAndAdd(q);
+                    if (isBarcode) {
+                        searchBox.value = '';
+                        hideResults();
+                    } else if (results.length) {
+                        showMsg('Không phải mã vạch. Hãy chọn một sách trong danh sách gợi ý (phím ↑ ↓ rồi Enter).');
+                    }
+                }
+            });
+
+            searchBox.addEventListener('blur', function () { setTimeout(hideResults, 150); });
+
+            form.addEventListener('submit', function (e) {
+                if (selected.length === 0) {
+                    e.preventDefault();
+                    showMsg('Chưa chọn cuốn sách nào.');
+                }
+            });
+
+            // Khôi phục danh sách đã chọn khi lập phiếu bị lỗi và quay lại trang.
+            (async function () {
+                render();
+                const codes = prefill.split(/[\r\n,;\t]+/).map(s => s.trim()).filter(Boolean);
+                for (const c of codes) await lookupAndAdd(c);
+            })();
+        })();
+    </script>
+}

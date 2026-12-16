@@ -32,6 +32,16 @@ namespace SLib23T1080001.Models.DTOs
         public string? Notes { get; set; }
     }
 
+    /// <summary>Kết quả của thao tác thêm/xóa hàng loạt bản sao.</summary>
+    public class BookCopyBulkResultDTO
+    {
+        /// <summary>Số bản sao đã thêm hoặc đã xóa thành công.</summary>
+        public int Affected { get; set; }
+
+        /// <summary>Các mã vạch bị bỏ qua (đã tồn tại, hoặc không xóa được).</summary>
+        public List<string> Skipped { get; set; } = new();
+    }
+
     public class BookCopyPageDTO
     {
         public int BookId { get; set; }

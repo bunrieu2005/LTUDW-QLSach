@@ -1,0 +1,129 @@
+@model SLib23T1080001.Models.DTOs.LoanDetailDTO
+@using SLib23T1080001.Models
+@using SLib23T1080001.BusinessLayer
+@{
+    var h = Model.Header;
+    ViewData["Title"] = "Phiếu mượn " + h.LoanCode;
+    string LoanBadge(string s) => s switch
+    {
+        "Active" => "bg-primary",
+        "Completed" => "bg-success",
+        "Cancelled" => "bg-secondary",
+        _ => "bg-light text-dark"
+    };
+    string ItemBadge(string s) => s switch
+    {
+        "Borrowed" => "bg-primary",
+        "Returned" => "bg-success",
+        "Lost" => "bg-dark",
+        _ => "bg-secondary"
+    };
+}
+<partial name="_HuscStyle" />
+<style>
+    .husc dl.loan-info dt { font-weight: 500; color: #6b7a90; }
+    .husc dl.loan-info dd { margin-bottom: .45rem; }
+</style>
+
+<div class="husc">
+    <div class="husc-title"><h4>Phiếu mượn sách @h.LoanCode</h4></div>
+    <partial name="_FlashMessages" />
+
+    <div class="husc-card">
+        <div class="row">
+            <div class="col-md-6">
+                <dl class="row loan-info mb-0">
+                    <dt class="col-4">Mã phiếu</dt>
+                    <dd class="col-8 fw-semibold">@h.LoanCode</dd>
+                    <dt class="col-4">Ngày lập</dt>
+                    <dd class="col-8">@h.BorrowedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+                    <dt class="col-4">Trạng thái</dt>
+                    <dd class="col-8"><span class="badge ms-0 @LoanBadge(h.LoanStatus)">@DisplayText.LoanStatus(h.LoanStatus)</span></dd>
+                </dl>
+            </div>
+            <div class="col-md-6">
+                <dl class="row loan-info mb-0">
+                    <dt class="col-4">Độc giả</dt>
+                    <dd class="col-8">@h.FullName</dd>
+                    <dt class="col-4">Mã thẻ</dt>
+                    <dd class="col-8">
+                        <a asp-action="Index" asp-route-memberCode="@h.MemberCode">@h.MemberCode</a>
+                    </dd>
+                    <dt class="col-4">Ghi chú</dt>
+                    <dd class="col-8">@(h.Notes ?? "-")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="husc-card table-responsive">
+        <h6>Danh sách sách mượn (@h.TotalItems cuốn — đang mượn @h.BorrowingItems@(h.LostItems > 0 ? $", báo mất {h.LostItems}" : ""))</h6>
+        <table class="table table-bordered mb-0">
+            <thead>
+                <tr>
+                    <th>#</th><th>Mã vạch</th><th>Tên sách</th><th>Hạn trả</th><th>Trạng thái</th>
+                    <th>Ngày trả</th><th>Tình trạng khi trả</th><th>Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int i = 0; }
+                @foreach (var x in Model.Items)
+                {
+                    i++;
+                    <tr>
+                        <td>@i</td>
+                        <td class="fw-semibold">@x.Barcode</td>
+                        <td>@x.Title</td>
+                        <td>@x.DueAt.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <span class="badge ms-0 @ItemBadge(x.ItemStatus)">@DisplayText.ItemStatus(x.ItemStatus)</span>
+                            @if (x.OverdueDays > 0)
+                            {
+                                <span class="badge bg-danger">@(x.ItemStatus == "Borrowed" ? "Quá hạn" : "Trễ") @x.OverdueDays ngày</span>
+                            }
+                        </td>
+                        <td>@(x.ReturnedAt?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                        <td>@(x.ReturnCondition != null ? DisplayText.Condition(x.ReturnCondition) : "-")</td>
+                        <td class="text-secondary">@(x.Notes ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Danh sách phiếu</a>
+        <a asp-action="Print" asp-route-id="@h.LoanId" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i>In phiếu</a>
+        @if (h.BorrowingItems > 0)
+        {
+            <a asp-controller="Returns" asp-action="Index" asp-route-keyword="@h.LoanCode" class="btn btn-husc">
+                <i class="bi bi-box-arrow-in-left me-1"></i>Trả sách của phiếu này
+            </a>
+        }
+        @if (Model.CanCancel)
+        {
+            <button type="button" class="btn btn-outline-danger ms-auto" data-bs-toggle="collapse" data-bs-target="#cancelBox">
+                <i class="bi bi-x-octagon me-1"></i>Hủy phiếu (lập nhầm)
+            </button>
+        }
+    </div>
+
+    @if (Model.CanCancel)
+    {
+        <div class="collapse mt-3 no-print" id="cancelBox">
+            <div class="husc-card border-danger">
+                <form asp-action="Cancel" asp-route-id="@h.LoanId" method="post" class="row g-2 align-items-end"
+                      onsubmit="return confirm('Hủy phiếu @h.LoanCode? Các bản sao sẽ trở về trạng thái Sẵn sàng.');">
+                    <div class="col-md-9">
+                        <label class="form-label" for="reason">Lý do hủy <span class="text-danger">*</span></label>
+                        <input id="reason" name="reason" class="form-control" required maxlength="@LoanService.MaxCancelReasonLength"
+                               placeholder="VD: quét nhầm mã độc giả" />
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-danger w-100">Xác nhận hủy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+</div>
