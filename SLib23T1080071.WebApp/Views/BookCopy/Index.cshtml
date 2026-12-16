@@ -1,0 +1,148 @@
+﻿@model SLib23T1080001.Models.DTOs.BookCopyPageDTO
+@{
+    ViewData["Title"] = "Bản sao sách";
+    string StatusText(string s) => s switch
+    {
+        "Available" => "Sẵn sàng",
+        "OnLoan" => "Đang mượn",
+        "Reserved" => "Đã giữ chỗ",
+        "Lost" => "Mất",
+        "Withdrawn" => "Thanh lý",
+        _ => s
+    };
+    string StatusClass(string s) => s switch
+    {
+        "Available" => "bg-success",
+        "OnLoan" => "bg-primary",
+        "Reserved" => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+    string CondText(string s) => s switch
+    {
+        "New" => "Mới",
+        "Good" => "Tốt",
+        "Fair" => "Khá",
+        "Damaged" => "Hư hỏng",
+        _ => s
+    };
+}
+
+<div class="container-fluid mt-3 px-4">
+    <h4 class="mb-1">Bản sao sách</h4>
+    <p class="text-muted mb-3">@Model.BookTitle</p>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2">@TempData["SuccessMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button></div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2">@TempData["ErrorMessage"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button></div>
+    }
+
+    <div class="card shadow-sm mb-4" style="max-width: none;">
+        <div class="card-header bg-light">Thêm bản sao mới</div>
+        <div class="card-body">
+            <form asp-action="Add" method="post" class="row g-3">
+                <input type="hidden" name="BookId" value="@Model.BookId" />
+                <div class="col-md-3">
+                    <label class="form-label">Mã vạch <span class="text-danger">*</span></label>
+                    <input name="Barcode" class="form-control" maxlength="50" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Vị trí</label>
+                    <select name="LocationId" class="form-select">
+                        <option value="">-- Chưa xếp --</option>
+                        @foreach (var l in Model.Locations)
+                        {
+                            <option value="@l.LocationId">@l.LocationName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Ngày nhập</label>
+                    <input name="AcquisitionDate" type="date" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Giá nhập</label>
+                    <input name="AcquisitionPrice" type="number" min="0" step="1000" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Tình trạng</label>
+                    <select name="CopyCondition" class="form-select">
+                        <option value="Good">Tốt</option>
+                        <option value="New">Mới</option>
+                        <option value="Fair">Khá</option>
+                        <option value="Damaged">Hư hỏng</option>
+                    </select>
+                </div>
+                <div class="col-md-10">
+                    <label class="form-label">Ghi chú</label>
+                    <input name="Notes" class="form-control" maxlength="500" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Thêm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle bg-white" style="font-size: .9rem;">
+            <thead>
+                <tr>
+                    <th>Mã vạch</th><th>Vị trí</th><th>Ngày nhập</th><th>Giá nhập</th>
+                    <th>Tình trạng</th><th>Trạng thái</th><th>Ghi chú</th><th style="width: 230px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model.Copies)
+                {
+                    <tr>
+                        <td class="fw-bold">@x.Barcode</td>
+                        <td>@(x.LocationName ?? "-")</td>
+                        <td>@(x.AcquisitionDate.HasValue ? x.AcquisitionDate.Value.ToString("dd/MM/yyyy") : "-")</td>
+                        <td>@(x.AcquisitionPrice.HasValue ? x.AcquisitionPrice.Value.ToString("N0") : "-")</td>
+                        <td>@CondText(x.CopyCondition)</td>
+                        <td><span class="badge rounded-pill @StatusClass(x.CopyStatus)">@StatusText(x.CopyStatus)</span></td>
+                        <td class="text-secondary">@(x.Notes ?? "-")</td>
+                        <td>
+                            @if (x.CopyStatus != "OnLoan")
+                            {
+                                <div class="d-flex gap-1">
+                                    <form asp-action="SetStatus" method="post" class="d-flex gap-1">
+                                        <input type="hidden" name="bookId" value="@Model.BookId" />
+                                        <input type="hidden" name="copyId" value="@x.BookCopyId" />
+                                        <select name="status" class="form-select form-select-sm">
+                                            <option value="Available" selected="@(x.CopyStatus == "Available")">Sẵn sàng</option>
+                                            <option value="Withdrawn" selected="@(x.CopyStatus == "Withdrawn")">Thanh lý</option>
+                                            <option value="Lost" selected="@(x.CopyStatus == "Lost")">Mất</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                                    </form>
+                                    <form asp-action="Delete" method="post" onsubmit="return confirm('Xóa bản sao này?');">
+                                        <input type="hidden" name="bookId" value="@Model.BookId" />
+                                        <input type="hidden" name="copyId" value="@x.BookCopyId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Đang được mượn</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Copies.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Sách này chưa có bản sao nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <a asp-controller="Book" asp-action="Index" class="btn btn-secondary">Quay lại danh sách sách</a>
+</div>
