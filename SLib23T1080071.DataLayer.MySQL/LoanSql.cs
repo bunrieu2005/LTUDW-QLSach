@@ -13,7 +13,10 @@ namespace SLib23T1080001.DataLayer.SQLServer
             SELECT li.LoanItemId, li.LoanId, l.LoanCode,
                    m.MemberId, m.MemberCode, m.FullName,
                    c.BookCopyId, c.Barcode, c.CopyCondition, b.BookId, b.Title,
-                   l.BorrowedAt, li.DueAt, li.ReturnedAt, li.ItemStatus, li.ReturnCondition, li.Notes
+                   l.BorrowedAt, li.DueAt, li.ReturnedAt, li.ItemStatus, li.ReturnCondition, li.Notes" + ItemFrom;
+
+        /// <summary>Phần FROM / JOIN của ItemSelect, dùng riêng khi chỉ cần đếm.</summary>
+        public const string ItemFrom = @"
             FROM LoanItems li
             JOIN Loans l      ON l.LoanId = li.LoanId
             JOIN Members m    ON m.MemberId = l.MemberId

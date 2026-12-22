@@ -20,6 +20,8 @@ namespace SLib23T1080001.BusinessLayer
     public class ReturnService
     {
         public static readonly string[] Conditions = { "New", "Good", "Fair", "Damaged" };
+        public const int PageSize = 10;
+        public const int SearchLimit = 50;
         public const int MaxItemsPerReturn = 200;
         public const int MaxLostNotesLength = 300;
 
@@ -30,33 +32,33 @@ namespace SLib23T1080001.BusinessLayer
             _repository = repository;
         }
 
-        public async Task<ReturnPageDTO> GetPageAsync(string? keyword, bool overdueOnly)
+        /// <summary>Một trang danh sách sách đang mượn (lọc theo từ khóa, quá hạn).</summary>
+        public Task<ReturnPageDTO> GetPageAsync(string? keyword, bool overdueOnly, int page) =>
+            _repository.ListBorrowingItemsAsync(keyword?.Trim(), overdueOnly, page, PageSize);
+
+        /// <summary>
+        /// Tìm các cuốn đang mượn để đưa vào bảng trả (theo độc giả, mã phiếu, tên sách, mã vạch).
+        /// Total là tổng số cuốn khớp, có thể nhiều hơn số cuốn trả về (SearchLimit).
+        /// Exact = true khi từ khóa là đúng mã vạch của một cuốn đang mượn; cuốn đó đứng đầu danh sách.
+        /// </summary>
+        public async Task<(bool Exact, int Total, List<LoanItemRowDTO> Items)> SearchBorrowingAsync(string? keyword)
         {
             keyword = keyword?.Trim();
-            return new ReturnPageDTO
+            if (string.IsNullOrEmpty(keyword)) return (false, 0, new List<LoanItemRowDTO>());
+
+            var exact = await _repository.GetBorrowingItemByBarcodeAsync(keyword);
+            var found = await _repository.ListBorrowingItemsAsync(keyword, false, 1, SearchLimit);
+            var items = found.Items;
+            if (exact != null)
             {
-                Keyword = keyword,
-                OverdueOnly = overdueOnly,
-                Items = (await _repository.ListBorrowingItemsAsync(keyword, overdueOnly)).ToList()
-            };
+                items.RemoveAll(x => x.LoanItemId == exact.LoanItemId);
+                items.Insert(0, exact);
+            }
+            return (exact != null, found.TotalCount, items);
         }
 
-        /// <summary>Trả nhanh một cuốn bằng cách quét/nhập mã vạch.</summary>
-        public async Task<List<ReturnedItemDTO>> ReturnByBarcodeAsync(string? barcode, string? condition)
-        {
-            if (string.IsNullOrWhiteSpace(barcode))
-                throw new BusinessRuleException("Vui lòng nhập mã vạch sách cần trả.");
-            ValidateCondition(condition);
-
-            var item = await _repository.GetBorrowingItemByBarcodeAsync(barcode.Trim())
-                       ?? throw new BusinessRuleException(
-                           $"Mã vạch \"{barcode.Trim()}\" không có lượt mượn nào đang mở (chưa được mượn, đã trả rồi, hoặc không tồn tại).");
-
-            return await _repository.ReturnAsync(new Dictionary<int, string> { [item.LoanItemId] = condition! });
-        }
-
-        /// <summary>Trả nhiều cuốn cùng lúc; mỗi cuốn có tình trạng riêng (mặc định Tốt).</summary>
-        public Task<List<ReturnedItemDTO>> ReturnManyAsync(int[]? loanItemIds, IDictionary<int, string>? conditions)
+        /// <summary>Trả một hoặc nhiều cuốn trong một lần xác nhận; mỗi cuốn có tình trạng riêng (mặc định Tốt).</summary>
+        public Task<List<ReturnedItemDTO>> ReturnAsync(int[]? loanItemIds, IDictionary<int, string>? conditions)
         {
             var ids = (loanItemIds ?? Array.Empty<int>()).Where(id => id > 0).Distinct().ToList();
             if (ids.Count == 0)

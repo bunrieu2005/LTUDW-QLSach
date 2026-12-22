@@ -35,7 +35,7 @@
                 <dl class="row loan-info mb-0">
                     <dt class="col-4">Mã phiếu</dt>
                     <dd class="col-8 fw-semibold">@h.LoanCode</dd>
-                    <dt class="col-4">Ngày lập</dt>
+                    <dt class="col-4">Ngày mượn</dt>
                     <dd class="col-8">@h.BorrowedAt.ToString("dd/MM/yyyy HH:mm")</dd>
                     <dt class="col-4">Trạng thái</dt>
                     <dd class="col-8"><span class="badge ms-0 @LoanBadge(h.LoanStatus)">@DisplayText.LoanStatus(h.LoanStatus)</span></dd>
@@ -94,11 +94,11 @@
     <div class="d-flex flex-wrap gap-2 no-print">
         <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Danh sách phiếu</a>
         <a asp-action="Print" asp-route-id="@h.LoanId" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i>In phiếu</a>
-        @if (h.BorrowingItems > 0)
+        @if (Model.Renewal != null)
         {
-            <a asp-controller="Returns" asp-action="Index" asp-route-keyword="@h.LoanCode" class="btn btn-husc">
-                <i class="bi bi-box-arrow-in-left me-1"></i>Trả sách của phiếu này
-            </a>
+            <button type="button" class="btn btn-husc" data-bs-toggle="modal" data-bs-target="#renewModal">
+                <i class="bi bi-calendar-plus me-1"></i>Gia hạn
+            </button>
         }
         @if (Model.CanCancel)
         {
@@ -107,6 +107,90 @@
             </button>
         }
     </div>
+
+    @if (Model.Renewal != null)
+    {
+        var r = Model.Renewal;
+        <div class="modal fade no-print" id="renewModal" tabindex="-1" aria-labelledby="renewTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <form asp-action="Renew" asp-route-id="@h.LoanId" method="post" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="renewTitle">Gia hạn phiếu @h.LoanCode</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (r.Blockers.Any())
+                        {
+                            <div class="alert alert-warning">
+                                <strong>Không thể gia hạn:</strong>
+                                <ul class="mb-0">
+                                    @foreach (var b in r.Blockers)
+                                    {
+                                        <li>@b</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 36px;"></th><th>Sách</th><th>Hạn hiện tại</th>
+                                        <th class="text-center">Đã gia hạn</th><th style="width: 190px;">Hạn trả mới</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var x in r.Items)
+                                    {
+                                        var ok = r.Blockers.Count == 0 && x.Blocker == null;
+                                        var checkId = "renew" + x.Item.LoanItemId;
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" class="form-check-input renew-check" id="@checkId"
+                                                       name="loanItemIds" value="@x.Item.LoanItemId" disabled="@(!ok)" />
+                                            </td>
+                                            <td>
+                                                <label for="@checkId" class="mb-0">
+                                                    @x.Item.Title
+                                                    <span class="d-block small text-muted">@x.Item.Barcode</span>
+                                                </label>
+                                            </td>
+                                            <td>@x.Item.DueAt.ToString("dd/MM/yyyy")</td>
+                                            <td class="text-center">@x.Item.RenewalCount / @r.MaxRenewals</td>
+                                            <td>
+                                                @if (ok)
+                                                {
+                                                    <input type="date" class="form-control form-control-sm" required disabled
+                                                           name="dueDates[@x.Item.LoanItemId]" aria-label="Hạn trả mới của @x.Item.Barcode"
+                                                           min="@x.Item.DueAt.AddDays(1).ToString("yyyy-MM-dd")"
+                                                           max="@x.MaxDueDate.ToString("yyyy-MM-dd")"
+                                                           value="@x.MaxDueDate.ToString("yyyy-MM-dd")" />
+                                                    <div class="small text-muted">Muộn nhất @x.MaxDueDate.ToString("dd/MM/yyyy")</div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="small text-muted">@(x.Blocker ?? "-")</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                        @if (r.CanRenew)
+                        {
+                            <button type="submit" id="btnRenew" class="btn btn-husc" disabled>
+                                <i class="bi bi-printer me-1"></i>Gia hạn <span id="renewCount">0</span> cuốn và in lại phiếu
+                            </button>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
 
     @if (Model.CanCancel)
     {
@@ -127,3 +211,26 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        // Form gia hạn: tick cuốn nào thì mở ô hạn trả mới của cuốn đó (ô bị khóa không được gửi đi).
+        (function () {
+            const btn = document.getElementById('btnRenew');
+            if (!btn) return;
+            const checks = Array.from(document.querySelectorAll('.renew-check:not(:disabled)'));
+
+            function refresh() {
+                checks.forEach(function (c) {
+                    c.closest('tr').querySelector('input[type="date"]').disabled = !c.checked;
+                });
+                const n = checks.filter(c => c.checked).length;
+                document.getElementById('renewCount').textContent = n;
+                btn.disabled = n === 0;
+            }
+
+            checks.forEach(c => c.addEventListener('change', refresh));
+            refresh();
+        })();
+    </script>
+}

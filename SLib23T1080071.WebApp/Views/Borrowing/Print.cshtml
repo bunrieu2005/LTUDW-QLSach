@@ -5,6 +5,10 @@
     Layout = null;
     var h = Model.Header;
     var dueDates = Model.Items.Select(x => x.DueAt.Date).Distinct().ToList();
+    // Đã có cuốn được trả / báo mất, hoặc đã gia hạn: đây là phiếu in lại, thể hiện hiện trạng và thay cho bản in trước.
+    var updated = h.LoanStatus != "Cancelled" && Model.Items.Any(x => x.ItemStatus != "Borrowed" || x.RenewalCount > 0);
+    var returnedCount = Model.Items.Count(x => x.ItemStatus == "Returned");
+    var signDate = updated ? DateTime.Today : h.CreatedDate;
     var librarian = User.GetUserData()?.DisplayName;
 }
 <!DOCTYPE html>
@@ -76,7 +80,11 @@
             </div>
             <div class="meta">
                 Số phiếu: <b>@h.LoanCode</b><br />
-                Ngày lập: @h.BorrowedAt.ToString("dd/MM/yyyy HH:mm")
+                Ngày mượn: @h.BorrowedAt.ToString("dd/MM/yyyy")
+                @if (updated)
+                {
+                    <br /><text>In lại lúc: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</text>
+                }
             </div>
         </div>
 
@@ -84,6 +92,14 @@
         @if (h.LoanStatus == "Cancelled")
         {
             <div class="stamp"><span>ĐÃ HỦY</span></div>
+        }
+        else if (h.LoanStatus == "Completed")
+        {
+            <div class="stamp"><span>@(h.LostItems > 0 ? "ĐÃ HOÀN TẤT" : "ĐÃ TRẢ ĐỦ")</span></div>
+        }
+        @if (updated)
+        {
+            <div class="center"><i>(Phiếu cập nhật, thay cho các bản in trước)</i></div>
         }
 
         <table class="info">
@@ -105,7 +121,11 @@
                     <th class="center" style="width: 34px;">STT</th>
                     <th style="width: 26%;">Mã vạch</th>
                     <th>Tên sách</th>
-                    <th class="center" style="width: 22%;">Hạn trả</th>
+                    <th class="center" style="width: 19%;">Hạn trả</th>
+                    @if (updated)
+                    {
+                        <th class="center" style="width: 23%;">Trạng thái</th>
+                    }
                 </tr>
             </thead>
             <tbody>
@@ -117,12 +137,29 @@
                         <td>@x.Barcode</td>
                         <td>
                             @x.Title
-                            @if (x.ItemStatus != "Borrowed")
+                        </td>
+                        <td class="center">
+                            @x.DueAt.ToString("dd/MM/yyyy")
+                            @if (x.RenewalCount > 0)
                             {
-                                <i>(@DisplayText.ItemStatus(x.ItemStatus))</i>
+                                <br /><i>(gia hạn lần @x.RenewalCount)</i>
                             }
                         </td>
-                        <td class="center">@x.DueAt.ToString("dd/MM/yyyy")</td>
+                        @if (updated)
+                        {
+                            <td class="center">
+                                @if (x.ItemStatus == "Borrowed")
+                                {
+                                    <b>Còn giữ</b>
+                                }
+                                else
+                                {
+                                    @DisplayText.ItemStatus(x.ItemStatus)
+                                    <br />
+                                    @x.ReturnedAt?.ToString("dd/MM/yyyy")
+                                }
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -130,7 +167,11 @@
 
         <div class="total">
             Tổng số: <b>@Model.Items.Count</b> cuốn.
-            @if (dueDates.Count == 1)
+            @if (updated)
+            {
+                <text>Đã trả: <b>@returnedCount</b>. @(h.LostItems > 0 ? $"Báo mất: {h.LostItems}. " : "")Còn giữ: <b>@h.BorrowingItems</b>.</text>
+            }
+            @if (dueDates.Count == 1 && (!updated || h.BorrowingItems > 0))
             {
                 <text>Hạn trả: <b>@dueDates[0].ToString("dd/MM/yyyy")</b>.</text>
             }
@@ -145,7 +186,7 @@
             </ol>
         </div>
 
-        <div class="date-line">Ngày @h.BorrowedAt.Day tháng @h.BorrowedAt.Month năm @h.BorrowedAt.Year</div>
+        <div class="date-line">Ngày @signDate.Day tháng @signDate.Month năm @signDate.Year</div>
         <div class="sign">
             <div>
                 <b>Độc giả</b><br /><i>(Ký, ghi rõ họ tên)</i>

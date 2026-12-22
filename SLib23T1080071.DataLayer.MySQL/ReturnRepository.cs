@@ -18,20 +18,33 @@ namespace SLib23T1080001.DataLayer.SQLServer
             _dbHelper = dbHelper;
         }
 
-        public async Task<IEnumerable<LoanItemRowDTO>> ListBorrowingItemsAsync(string? keyword, bool overdueOnly)
+        public async Task<ReturnPageDTO> ListBorrowingItemsAsync(string? keyword, bool overdueOnly, int page, int pageSize)
         {
             using var connection = _dbHelper.GetConnection();
 
-            string sql = LoanSql.ItemSelect + " WHERE li.ItemStatus = 'Borrowed' ";
+            string where = " WHERE li.ItemStatus = 'Borrowed' ";
             var like = LoanSql.LikePattern(keyword);
             if (like != null)
-                sql += @" AND (l.LoanCode LIKE @like OR m.MemberCode LIKE @like OR m.FullName LIKE @like
-                              OR c.Barcode LIKE @like OR b.Title LIKE @like) ";
+                where += @" AND (l.LoanCode LIKE @like OR m.MemberCode LIKE @like OR m.FullName LIKE @like
+                                 OR c.Barcode LIKE @like OR b.Title LIKE @like) ";
             if (overdueOnly)
-                sql += " AND DATE(li.DueAt) < @today ";   // ngày "hôm nay" lấy theo giờ ứng dụng, không theo giờ server MySQL
-            sql += " ORDER BY li.DueAt, m.FullName, li.LoanItemId LIMIT 500;";
+                where += " AND DATE(li.DueAt) < @today ";   // ngày "hôm nay" lấy theo giờ ứng dụng, không theo giờ server MySQL
 
-            return await connection.QueryAsync<LoanItemRowDTO>(sql, new { like, today = DateTime.Today });
+            var result = await connection.QuerySingleAsync<ReturnPageDTO>(@"
+                SELECT COUNT(*) AS TotalCount,
+                       COUNT(CASE WHEN DATE(li.DueAt) < @today THEN 1 END) AS OverdueCount" +
+                LoanSql.ItemFrom + where + ";", new { like, today = DateTime.Today });
+            result.Keyword = keyword;
+            result.OverdueOnly = overdueOnly;
+            result.PageSize = pageSize;
+            // Trả hết sách ở trang cuối thì trang đó không còn: lùi về trang cuối hiện có.
+            result.Page = Math.Clamp(page, 1, result.TotalPages);
+
+            result.Items = (await connection.QueryAsync<LoanItemRowDTO>(LoanSql.ItemSelect + where + @"
+                ORDER BY li.DueAt, m.FullName, li.LoanItemId
+                LIMIT @limit OFFSET @offset;",
+                new { like, today = DateTime.Today, limit = pageSize, offset = (result.Page - 1) * pageSize })).ToList();
+            return result;
         }
 
         public async Task<LoanItemRowDTO?> GetBorrowingItemByBarcodeAsync(string barcode)
@@ -82,6 +95,7 @@ namespace SLib23T1080001.DataLayer.SQLServer
             return items.Select(x => new ReturnedItemDTO
             {
                 LoanItemId = x.LoanItemId,
+                LoanId = x.LoanId,
                 LoanCode = x.LoanCode,
                 Barcode = x.Barcode,
                 Title = x.Title,
@@ -108,7 +122,7 @@ namespace SLib23T1080001.DataLayer.SQLServer
             // (hiểu là thời điểm ghi nhận mất).
             await connection.ExecuteAsync(@"
                 UPDATE LoanItems
-                SET ItemStatus = 'Lost', ReturnedAt = @now, Notes = @notes
+                SET ItemStatus = 'Lost', ReturnedAt = @now, Notes = LEFT(CONCAT_WS(' | ', Notes, @notes), 500)
                 WHERE LoanItemId = @loanItemId AND ItemStatus = 'Borrowed';
 
                 UPDATE BookCopies
@@ -124,6 +138,7 @@ namespace SLib23T1080001.DataLayer.SQLServer
             return new ReturnedItemDTO
             {
                 LoanItemId = item.LoanItemId,
+                LoanId = item.LoanId,
                 LoanCode = item.LoanCode,
                 Barcode = item.Barcode,
                 Title = item.Title,

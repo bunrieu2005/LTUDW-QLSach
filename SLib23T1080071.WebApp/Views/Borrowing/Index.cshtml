@@ -12,8 +12,12 @@
         "Cancelled" => "bg-secondary",
         _ => "bg-light text-dark"
     };
-    int firstPage = Math.Max(1, loans.Page - 3);
-    int lastPage = Math.Min(loans.TotalPages, loans.Page + 3);
+    var pager = new PagerModel
+    {
+        Page = loans.Page, PageSize = loans.PageSize, TotalPages = loans.TotalPages, TotalCount = loans.TotalCount,
+        ItemName = "phiếu", Fragment = "loanList",
+        Filters = new() { ["memberCode"] = Model.MemberCode, ["keyword"] = loans.Keyword, ["status"] = loans.Status }
+    };
 }
 <partial name="_HuscStyle" />
 <style>
@@ -144,12 +148,12 @@
                     @* Danh sách mã vạch đã chọn (mỗi dòng một mã) do JavaScript điền trước khi gửi *@
                     <input type="hidden" name="barcodes" id="barcodes" />
                     <div class="col-lg-8">
-                        <label class="form-label" for="bookSearch">Tìm sách hoặc quét mã vạch</label>
+                        <label class="form-label" for="bookSearch">Quét mã vạch trên sách hoặc tìm sách</label>
                         <div class="position-relative">
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
                                 <input id="bookSearch" class="form-control" autocomplete="off" autofocus
-                                       placeholder="Gõ tên sách, tác giả, ISBN... hoặc quét mã vạch rồi nhấn Enter" />
+                                       placeholder="Quét mã vạch, hoặc gõ vài số của mã vạch, tên sách, tác giả, ISBN" />
                             </div>
                             <div id="searchResults" class="list-group position-absolute w-100 shadow d-none"
                                  style="z-index: 1050; max-height: 340px; overflow-y: auto;"></div>
@@ -167,12 +171,21 @@
                         </div>
                     </div>
                     <div class="col-lg-4">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label" for="borrowDate">Ngày mượn <span class="text-danger">*</span></label>
+                                <input id="borrowDate" name="borrowDate" type="date" class="form-control" required
+                                       value="@(TempData["BorrowDate"] ?? DateTime.Today.ToString("yyyy-MM-dd"))" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="dueDate">Ngày dự kiến trả <span class="text-danger">*</span></label>
+                                <input id="dueDate" name="dueDate" type="date" class="form-control" required
+                                       value="@(TempData["DueDate"] ?? LoanService.GetMaxDueDate(m, DateTime.Today).ToString("yyyy-MM-dd"))" />
+                            </div>
+                        </div>
+                        <div id="dateInfo" class="small mt-1 mb-3"></div>
                         <label class="form-label" for="notes">Ghi chú</label>
                         <textarea id="notes" name="notes" rows="2" maxlength="@LoanService.MaxNotesLength" class="form-control">@TempData["Notes"]</textarea>
-                        <div class="mt-3 p-2 bg-light rounded border small">
-                            Ngày mượn: <strong>@DateTime.Today.ToString("dd/MM/yyyy")</strong><br />
-                            Hạn trả: <strong>@DateTime.Today.AddDays(m.LoanPeriodDays).ToString("dd/MM/yyyy")</strong> (@m.LoanPeriodDays ngày)
-                        </div>
                         <button id="btnBorrow" type="submit" class="btn btn-husc w-100 mt-3" disabled><i class="bi bi-journal-plus me-1"></i>Lập phiếu mượn</button>
                     </div>
                 </form>
@@ -198,7 +211,7 @@
     }
 
     @* ===== Danh sách phiếu mượn ===== *@
-    <div class="husc-card">
+    <div class="husc-card" id="loanList">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="mb-0">Danh sách phiếu mượn (@loans.TotalCount)</h6>
             <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2">
@@ -256,37 +269,15 @@
             </table>
         </div>
 
-        @if (loans.TotalPages > 1)
-        {
-            <nav class="mt-3">
-                <ul class="pagination pagination-sm justify-content-end mb-0">
-                    <li class="page-item @(loans.Page <= 1 ? "disabled" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-page="@(loans.Page - 1)" asp-route-keyword="@loans.Keyword"
-                           asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">&laquo;</a>
-                    </li>
-                    @for (int p = firstPage; p <= lastPage; p++)
-                    {
-                        <li class="page-item @(p == loans.Page ? "active" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-page="@p" asp-route-keyword="@loans.Keyword"
-                               asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">@p</a>
-                        </li>
-                    }
-                    <li class="page-item @(loans.Page >= loans.TotalPages ? "disabled" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-page="@(loans.Page + 1)" asp-route-keyword="@loans.Keyword"
-                           asp-route-status="@loans.Status" asp-route-memberCode="@Model.MemberCode">&raquo;</a>
-                    </li>
-                </ul>
-            </nav>
-        }
+        <partial name="_Pager" model="pager" />
     </div>
 </div>
 
 @section Scripts {
     <script>
         // ===== Chọn sách nhanh khi lập phiếu =====
-        // - Gõ tên sách / tác giả / ISBN: hiện danh sách gợi ý (mỗi đầu sách gợi ý sẵn 1 bản đang sẵn sàng + vị trí kệ).
-        //   Dùng chuột hoặc phím mũi tên + Enter để chọn.
         // - Quét mã vạch (máy quét gõ mã + Enter): kiểm tra mã và thêm thẳng vào phiếu.
+        // - Gõ vài ký tự của mã vạch, hoặc tên sách / tác giả / ISBN: chọn trong danh sách (chuột, hoặc mũi tên + Enter).
         (function () {
             const form = document.getElementById('borrowForm');
             if (!form) return;
@@ -307,7 +298,7 @@
             const btn = document.getElementById('btnBorrow');
 
             const selected = [];   // { barcode, bookId, title, locationName }
-            let results = [], active = -1, timer = null, seq = 0;
+            let results = [], active = -1, timer = null, seq = 0, datesOk = false;
 
             function showMsg(text, ok) {
                 msg.textContent = text || ' ';
@@ -338,10 +329,60 @@
 
                 hidden.value = selected.map(s => s.barcode).join('\n');
                 countEl.textContent = selected.length;
-                const over = selected.length > remaining;
-                hint.classList.toggle('text-danger', over);
-                btn.disabled = selected.length === 0 || over;
+                hint.classList.toggle('text-danger', selected.length > remaining);
+                updateButton();
             }
+
+            function updateButton() {
+                btn.disabled = selected.length === 0 || selected.length > remaining || !datesOk;
+            }
+
+            // ===== Ngày mượn / ngày dự kiến trả / số ngày mượn =====
+            // Ngày ở dạng 'yyyy-MM-dd' nên so sánh chuỗi cũng là so sánh ngày. Server kiểm tra lại toàn bộ.
+            const today = '@DateTime.Today.ToString("yyyy-MM-dd")';
+            const minBorrow = '@(m == null ? "" : LoanService.GetMinBorrowDate(m).ToString("yyyy-MM-dd"))';
+            const cardExpiry = '@(m?.ExpiredAt?.ToString("yyyy-MM-dd") ?? "")';
+            const maxDays = @(m?.LoanPeriodDays ?? 0);
+            const borrowInput = document.getElementById('borrowDate');
+            const dueInput = document.getElementById('dueDate');
+            const dateInfo = document.getElementById('dateInfo');
+
+            const addDays = (s, n) => new Date(Date.parse(s) + n * 86400000).toISOString().slice(0, 10);
+            const showDate = s => s.split('-').reverse().join('/');
+
+            function maxDue(borrow) {
+                const d = addDays(borrow, maxDays);
+                return cardExpiry && cardExpiry < d ? cardExpiry : d;
+            }
+
+            function checkDates() {
+                const b = borrowInput.value, d = dueInput.value;
+                let error = '';
+                if (!b || !d) {
+                    error = 'Vui lòng nhập đủ ngày mượn và ngày dự kiến trả.';
+                } else {
+                    const days = Math.round((Date.parse(d) - Date.parse(b)) / 86400000);
+                    if (b > today) error = 'Ngày mượn không được sau ngày hôm nay.';
+                    else if (b < minBorrow) error = 'Ngày mượn sớm nhất được phép là ' + showDate(minBorrow) + '.';
+                    else if (days < 1) error = 'Ngày dự kiến trả phải sau ngày mượn ít nhất 1 ngày.';
+                    else if (days > maxDays) error = 'Số ngày mượn: ' + days + ' – vượt quá ' + maxDays + ' ngày của loại thẻ.';
+                    else if (d < today) error = 'Ngày dự kiến trả không được trước ngày hôm nay.';
+                    else if (cardExpiry && d > cardExpiry) error = 'Thẻ hết hạn ngày ' + showDate(cardExpiry) + ', phải trả trước hoặc trong ngày đó.';
+                    else dateInfo.textContent = 'Số ngày mượn: ' + days + ' / tối đa ' + maxDays + ' ngày';
+                }
+                if (error) dateInfo.textContent = error;
+                dateInfo.className = 'small mt-1 mb-3 ' + (error ? 'text-danger' : 'text-success');
+                datesOk = !error;
+                updateButton();
+            }
+
+            // Đổi ngày mượn: gợi ý lại ngày trả tối đa, trừ khi thủ thư đã tự chọn ngày trả.
+            let dueEdited = @Json.Serialize(TempData["DueDate"] != null);
+            borrowInput.addEventListener('input', function () {
+                if (borrowInput.value && !dueEdited) dueInput.value = maxDue(borrowInput.value);
+                checkDates();
+            });
+            dueInput.addEventListener('input', function () { dueEdited = true; checkDates(); });
 
             // Thêm một cuốn vào phiếu (kiểm tra trước các quy tắc có thể kiểm tra ngay trên trình duyệt).
             function add(item) {
@@ -368,91 +409,188 @@
                 return true;
             }
 
+            // ===== Ô vừa tìm vừa nhập =====
+            // Mã trên phiếu phải là mã dán trên đúng cuốn độc giả đang cầm, nên không bao giờ tự lấy một bản bất kỳ:
+            // - Gõ một phần mã vạch: hiện các bản sao khớp mã.
+            // - Gõ tên sách / tác giả / ISBN: chọn đầu sách, rồi chọn tiếp mã vạch của cuốn đang cầm.
+            const defaultPlaceholder = searchBox.placeholder;
+            let moved = false;        // thủ thư đã tự di chuyển bằng phím mũi tên
+            let resultsFor = null;    // từ khóa ứng với danh sách đang hiện (null = danh sách đang đóng)
+            let currentBook = null;   // đầu sách đang chọn mã vạch (null = đang tìm chung)
+
+            const isSelected = r => selected.some(s => s.bookId === r.bookId);
+            const canPick = r => (r.isBook || r.canLend) && !isSelected(r) && !borrowedBookIds.has(r.bookId);
+
+            function setBook(book) {
+                currentBook = book;
+                searchBox.placeholder = book ? 'Quét hoặc gõ mã vạch dán trên cuốn sách' : defaultPlaceholder;
+            }
+
             function hideResults() {
                 resultsBox.classList.add('d-none');
                 resultsBox.innerHTML = '';
                 results = [];
                 active = -1;
+                moved = false;
+                resultsFor = null;
+                setBook(null);
             }
 
             function renderResults() {
                 resultsBox.innerHTML = '';
+                if (currentBook) {
+                    const back = document.createElement('button');
+                    back.type = 'button';
+                    back.tabIndex = -1;
+                    back.className = 'list-group-item list-group-item-action list-group-item-light small';
+                    back.innerHTML = '<i class="bi bi-arrow-left me-1"></i><span></span>';
+                    back.querySelector('span').textContent = currentBook.title + ' – chọn mã vạch dán trên cuốn sách';
+                    back.addEventListener('mousedown', backToBooks);
+                    resultsBox.appendChild(back);
+                }
                 if (results.length === 0) {
-                    resultsBox.innerHTML = '<div class="list-group-item small text-muted">Không tìm thấy sách phù hợp.</div>';
+                    const empty = document.createElement('div');
+                    empty.className = 'list-group-item small text-muted';
+                    empty.textContent = currentBook ? 'Không có mã vạch phù hợp.' : 'Không tìm thấy sách phù hợp.';
+                    resultsBox.appendChild(empty);
                 }
                 results.forEach(function (r, i) {
                     const el = document.createElement('button');
                     el.type = 'button';
+                    el.tabIndex = -1;
                     el.className = 'list-group-item list-group-item-action' + (i === active ? ' active' : '');
-                    el.disabled = !r.barcode;
+                    el.disabled = !canPick(r);
                     el.innerHTML = '<div class="d-flex justify-content-between align-items-center">' +
                         '<strong class="r-title"></strong><span class="badge"></span></div><div class="small r-sub"></div>';
-                    el.querySelector('.r-title').textContent = r.title;
+                    el.querySelector('.r-title').textContent = r.isBook ? r.title : r.barcode;
                     const badge = el.querySelector('.badge');
-                    badge.textContent = r.availableCount > 0 ? 'Còn ' + r.availableCount + ' bản' : 'Hết sách';
-                    badge.className = 'badge ' + (r.availableCount > 0 ? 'bg-success' : 'bg-secondary');
-                    el.querySelector('.r-sub').textContent = [
-                        r.authors,
-                        r.isbn ? 'ISBN ' + r.isbn : null,
-                        r.barcode ? 'Lấy bản ' + r.barcode + (r.locationName ? ' – kệ ' + r.locationName : '') : null
-                    ].filter(Boolean).join(' · ');
-                    // mousedown + preventDefault: chọn được trước khi ô tìm kiếm mất focus.
-                    el.addEventListener('mousedown', function (e) { e.preventDefault(); pick(i); });
+                    badge.textContent = isSelected(r) ? 'Đã chọn'
+                        : borrowedBookIds.has(r.bookId) ? 'Độc giả đang mượn'
+                        : !r.isBook ? (r.canLend ? 'Sẵn sàng' : 'Không cho mượn được')
+                        : r.availableCount > 0 ? 'Còn ' + r.availableCount + ' bản' : 'Hết sách';
+                    badge.className = 'badge ' +
+                        (canPick(r) && (!r.isBook || r.availableCount > 0) ? 'bg-success' : 'bg-secondary');
+                    el.querySelector('.r-sub').textContent = (r.isBook
+                        ? [r.authors, r.isbn ? 'ISBN ' + r.isbn : null]
+                        : [currentBook ? null : r.title, r.locationName ? 'Kệ ' + r.locationName : null, r.message]
+                    ).filter(Boolean).join(' · ');
+                    el.addEventListener('mousedown', function () { pick(i); });
                     resultsBox.appendChild(el);
+                    if (i === active) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }));
                 });
                 resultsBox.classList.remove('d-none');
             }
 
             function pick(i) {
                 const r = results[i];
-                if (!r || !r.barcode) return;
-                add({ barcode: r.barcode, bookId: r.bookId, title: r.title, locationName: r.locationName });
+                if (!r || !canPick(r)) return;
                 searchBox.value = '';
                 hideResults();
                 searchBox.focus();
+                if (r.isBook) {
+                    showMsg('');
+                    setBook(r);
+                    search('');
+                } else {
+                    add({ barcode: r.barcode, bookId: r.bookId, title: r.title, locationName: r.locationName });
+                }
             }
 
-            searchBox.addEventListener('input', function () {
+            function backToBooks() {
+                searchBox.value = '';
+                hideResults();
+                search('');
+            }
+
+            async function search(q) {
                 clearTimeout(timer);
-                const q = searchBox.value.trim();
-                if (q.length < 2) { seq++; hideResults(); return; }
-                timer = setTimeout(async function () {
-                    const mySeq = ++seq;
-                    const res = await fetch(searchUrl + '?q=' + encodeURIComponent(q));
+                const mySeq = ++seq;
+                try {
+                    const res = await fetch(searchUrl + '?q=' + encodeURIComponent(q) +
+                        (currentBook ? '&bookId=' + currentBook.bookId : ''));
                     const data = await res.json();
                     if (mySeq !== seq) return;           // đã có lượt gõ mới hơn
-                    results = data;
-                    active = -1;
+                    results = data.copies.concat(data.books.map(b => Object.assign({ isBook: true }, b)));
+                    resultsFor = q;
+                    moved = false;
+                    // Tô sáng sẵn khi không thể nhầm: chỉ có một lựa chọn, hoặc lựa chọn đầu là đầu sách
+                    // (chọn xong còn bước chọn mã vạch). Nhiều bản sao cùng khớp thì thủ thư phải tự chọn.
+                    const choices = results.filter(canPick);
+                    active = choices.length === 1 || (choices.length > 0 && choices[0].isBook)
+                        ? results.indexOf(choices[0]) : -1;
                     renderResults();
-                }, 250);
+                } catch {
+                    if (mySeq === seq) showMsg('Không tải được danh sách sách. Hãy thử lại hoặc tải lại trang.');
+                }
+            }
+
+            function openList() {
+                if (resultsFor === null) search(searchBox.value.trim());
+            }
+
+            searchBox.addEventListener('click', openList);
+            searchBox.addEventListener('input', function () {
+                clearTimeout(timer);
+                seq++;                                     // bỏ kết quả của từ khóa cũ
+                timer = setTimeout(function () { search(searchBox.value.trim()); }, 250);
             });
 
             searchBox.addEventListener('keydown', async function (e) {
                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    if (!results.length) return;
                     e.preventDefault();
-                    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+                    if (resultsFor === null) { openList(); return; }
+                    if (!results.some(canPick)) return;
+                    const step = e.key === 'ArrowDown' ? 1 : -1;
+                    if (active < 0 && step < 0) active = 0;
+                    do { active = (active + step + results.length) % results.length; } while (!canPick(results[active]));
+                    moved = true;
                     renderResults();
                 } else if (e.key === 'Escape') {
-                    hideResults();
+                    clearTimeout(timer);
+                    seq++;
+                    if (currentBook) backToBooks(); else hideResults();
                 } else if (e.key === 'Enter') {
                     e.preventDefault();                    // không gửi form khi nhấn Enter
-                    if (active >= 0) { pick(active); return; }
                     const q = searchBox.value.trim();
+                    if (resultsFor === q && active >= 0 && (moved || (!q && currentBook))) { pick(active); return; }
                     if (!q) return;
                     clearTimeout(timer);
                     seq++;                                 // hủy lượt tìm đang chờ
-                    const isBarcode = await lookupAndAdd(q);
+
+                    // Ưu tiên mã vạch đầy đủ: quét đúng cuốn nào thì thêm đúng cuốn đó.
+                    let isBarcode;
+                    try {
+                        isBarcode = await lookupAndAdd(q);
+                    } catch {
+                        showMsg('Không kiểm tra được mã vạch. Hãy thử lại hoặc tải lại trang.');
+                        return;
+                    }
+                    if (searchBox.value.trim() !== q) return;   // đã gõ tiếp trong lúc chờ
                     if (isBarcode) {
                         searchBox.value = '';
                         hideResults();
-                    } else if (results.length) {
-                        showMsg('Không phải mã vạch. Hãy chọn một sách trong danh sách gợi ý (phím ↑ ↓ rồi Enter).');
+                        return;
                     }
+
+                    // Không phải mã vạch đầy đủ: chọn dòng đang tô sáng. Nếu danh sách chưa kịp hiện thì
+                    // chỉ hiện ra để thủ thư nhìn thấy trước, không tự thêm.
+                    if (resultsFor === q && active >= 0) { pick(active); return; }
+                    showMsg('');
+                    if (resultsFor !== q) await search(q);
+                    if (resultsFor !== q || active >= 0) return;
+                    showMsg(results.some(canPick)
+                        ? 'Có nhiều cuốn khớp "' + q + '". Hãy gõ thêm mã vạch hoặc chọn trong danh sách.'
+                        : 'Không có cuốn nào mượn được với "' + q + '".');
                 }
             });
 
-            searchBox.addEventListener('blur', function () { setTimeout(hideResults, 150); });
+            // Giữ focus ở ô nhập khi bấm hoặc kéo thanh cuộn trong danh sách.
+            resultsBox.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            searchBox.addEventListener('blur', function () {
+                clearTimeout(timer);
+                seq++;
+                hideResults();
+            });
 
             form.addEventListener('submit', function (e) {
                 if (selected.length === 0) {
@@ -464,6 +602,7 @@
             // Khôi phục danh sách đã chọn khi lập phiếu bị lỗi và quay lại trang.
             (async function () {
                 render();
+                checkDates();
                 const codes = prefill.split(/[\r\n,;\t]+/).map(s => s.trim()).filter(Boolean);
                 for (const c of codes) await lookupAndAdd(c);
             })();

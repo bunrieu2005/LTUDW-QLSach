@@ -7,8 +7,8 @@ namespace SLib23T1080001.DataLayer.Interfaces
     /// <summary>Truy xuất dữ liệu cho nghiệp vụ TRẢ SÁCH / BÁO MẤT.</summary>
     public interface IReturnRepository
     {
-        /// <summary>Danh sách các bản sao đang được mượn (ItemStatus = Borrowed), có lọc theo từ khóa và quá hạn.</summary>
-        Task<IEnumerable<LoanItemRowDTO>> ListBorrowingItemsAsync(string? keyword, bool overdueOnly);
+        /// <summary>Danh sách các bản sao đang được mượn (ItemStatus = Borrowed), lọc theo từ khóa và quá hạn, có phân trang (page vượt quá thì lấy trang cuối).</summary>
+        Task<ReturnPageDTO> ListBorrowingItemsAsync(string? keyword, bool overdueOnly, int page, int pageSize);
 
         /// <summary>Tìm lượt mượn đang mở (Borrowed) của bản sao có mã vạch này; null nếu không có.</summary>
         Task<LoanItemRowDTO?> GetBorrowingItemByBarcodeAsync(string barcode);

@@ -23,8 +23,8 @@ namespace SLib23T1080001.DataLayer.SQLServer
         {
             using var connection = _dbHelper.GetConnection();
             return await connection.QueryFirstOrDefaultAsync<MemberLoanInfoDTO>(@"
-                SELECT m.MemberId, m.MemberCode, m.FullName, m.Phone, m.MemberStatus, m.ExpiredAt,
-                       t.TypeName, t.IsActive AS TypeIsActive, t.MaxActiveLoans, t.LoanPeriodDays
+                SELECT m.MemberId, m.MemberCode, m.FullName, m.Phone, m.MemberStatus, m.RegisteredAt, m.ExpiredAt,
+                       t.TypeName, t.IsActive AS TypeIsActive, t.MaxActiveLoans, t.LoanPeriodDays, t.MaxRenewals
                 FROM Members m
                 JOIN MemberTypes t ON t.MemberTypeId = m.MemberTypeId
                 WHERE m.MemberCode = @memberCode;", new { memberCode });
@@ -44,7 +44,10 @@ namespace SLib23T1080001.DataLayer.SQLServer
             using var connection = _dbHelper.GetConnection();
             return await connection.QueryAsync<CopyForLoanDTO>(@"
                 SELECT c.BookCopyId, c.Barcode, c.CopyStatus, b.BookId, b.Title, b.IsActive AS BookIsActive,
-                       loc.LocationName
+                       loc.LocationName,
+                       (SELECT MAX(li.ReturnedAt) FROM LoanItems li
+                        JOIN Loans l ON l.LoanId = li.LoanId
+                        WHERE li.BookCopyId = c.BookCopyId AND l.LoanStatus <> 'Cancelled') AS LastReturnedAt
                 FROM BookCopies c
                 JOIN Books b ON b.BookId = c.BookId
                 LEFT JOIN Locations loc ON loc.LocationId = c.LocationId
@@ -54,7 +57,7 @@ namespace SLib23T1080001.DataLayer.SQLServer
         public async Task<IEnumerable<BookForLoanDTO>> SearchBooksForLoanAsync(string keyword, int limit)
         {
             using var connection = _dbHelper.GetConnection();
-            // Mỗi đầu sách 1 dòng; gợi ý sẵn 1 bản sao đang Sẵn sàng (ưu tiên đúng mã vạch nếu người dùng gõ mã vạch).
+            // Mỗi đầu sách 1 dòng; mã vạch do thủ thư chọn ở bước sau theo cuốn sách thật.
             return await connection.QueryAsync<BookForLoanDTO>(@"
               SELECT * FROM (
                 SELECT b.BookId, b.Title, b.ISBN,
@@ -62,28 +65,34 @@ namespace SLib23T1080001.DataLayer.SQLServer
                         FROM BookAuthors ba JOIN Authors a ON a.AuthorId = ba.AuthorId
                         WHERE ba.BookId = b.BookId) AS Authors,
                        (SELECT COUNT(*) FROM BookCopies c
-                        WHERE c.BookId = b.BookId AND c.CopyStatus = 'Available') AS AvailableCount,
-                       (SELECT c.Barcode FROM BookCopies c
-                        WHERE c.BookId = b.BookId AND c.CopyStatus = 'Available'
-                        ORDER BY (c.Barcode = @keyword) DESC, c.Barcode LIMIT 1) AS Barcode,
-                       (SELECT loc.LocationName FROM BookCopies c
-                        LEFT JOIN Locations loc ON loc.LocationId = c.LocationId
-                        WHERE c.BookId = b.BookId AND c.CopyStatus = 'Available'
-                        ORDER BY (c.Barcode = @keyword) DESC, c.Barcode LIMIT 1) AS LocationName
+                        WHERE c.BookId = b.BookId AND c.CopyStatus = 'Available') AS AvailableCount
                 FROM Books b
                 WHERE b.IsActive = 1
                   AND (b.Title LIKE @like OR b.ISBN LIKE @like
                        OR EXISTS (SELECT 1 FROM BookAuthors ba JOIN Authors a ON a.AuthorId = ba.AuthorId
-                                  WHERE ba.BookId = b.BookId AND a.AuthorName LIKE @like)
-                       OR EXISTS (SELECT 1 FROM BookCopies c
-                                  WHERE c.BookId = b.BookId AND c.Barcode LIKE @like))
+                                  WHERE ba.BookId = b.BookId AND a.AuthorName LIKE @like))
               ) x
               ORDER BY (x.AvailableCount = 0), x.Title   -- còn sách lên trước
-              LIMIT @limit;", new { keyword, like = LoanSql.LikePattern(keyword), limit });
+              LIMIT @limit;", new { like = LoanSql.LikePattern(keyword) ?? "%", limit });
+        }
+
+        public async Task<IEnumerable<CopyForLoanDTO>> SearchCopiesForLoanAsync(string keyword, int? bookId, int limit)
+        {
+            using var connection = _dbHelper.GetConnection();
+            return await connection.QueryAsync<CopyForLoanDTO>(@"
+                SELECT c.BookCopyId, c.Barcode, c.CopyStatus, b.BookId, b.Title, b.IsActive AS BookIsActive,
+                       loc.LocationName
+                FROM BookCopies c
+                JOIN Books b ON b.BookId = c.BookId
+                LEFT JOIN Locations loc ON loc.LocationId = c.LocationId
+                WHERE b.IsActive = 1 AND c.Barcode LIKE @like" +
+                (bookId.HasValue ? " AND c.BookId = @bookId" : "") + @"
+                ORDER BY (c.CopyStatus <> 'Available'), c.Barcode   -- bản sẵn sàng lên trước
+                LIMIT @limit;", new { like = LoanSql.LikePattern(keyword) ?? "%", bookId, limit });
         }
 
         public async Task<int> CreateLoanAsync(int memberId, int maxActiveLoans, IReadOnlyCollection<int> copyIds,
-                                               DateTime dueAt, string? notes)
+                                               DateTime borrowedAt, DateTime dueAt, string? notes)
         {
             using var connection = _dbHelper.GetConnection();
             await connection.OpenAsync();
@@ -127,16 +136,16 @@ namespace SLib23T1080001.DataLayer.SQLServer
             if (openLoans > 0)
                 throw new BusinessRuleException("Có bản sao đang nằm trong một phiếu mượn khác chưa trả.");
 
-            // 4. Ghi phiếu mượn.
+            // 4. Ghi phiếu mượn. Mã phiếu theo thời điểm LẬP phiếu; BorrowedAt là ngày mượn do thủ thư nhập.
             var now = LoanSql.Now();
             int loanId;
             try
             {
                 loanId = await connection.ExecuteScalarAsync<int>(@"
                     INSERT INTO Loans (LoanCode, MemberId, BorrowedAt, LoanStatus, Notes)
-                    VALUES (@code, @memberId, @now, 'Active', @notes);
+                    VALUES (@code, @memberId, @borrowedAt, 'Active', @notes);
                     SELECT LAST_INSERT_ID();",
-                    new { code = "PM" + now.ToString("yyyyMMddHHmmss") + Random.Shared.Next(100, 1000), memberId, now, notes },
+                    new { code = "PM" + now.ToString("yyyyMMddHHmmss") + Random.Shared.Next(100, 1000), memberId, borrowedAt, notes },
                     tran);
             }
             catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
@@ -191,6 +200,9 @@ namespace SLib23T1080001.DataLayer.SQLServer
                 JOIN Members m ON m.MemberId = l.MemberId
                 {whereSql};", parameters);
 
+            // Số trang vượt quá (sửa URL, dữ liệu vừa giảm) thì lấy trang cuối.
+            page = Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)pageSize)));
+
             parameters.Add("limit", pageSize);
             parameters.Add("offset", (page - 1) * pageSize);
 
@@ -228,6 +240,32 @@ namespace SLib23T1080001.DataLayer.SQLServer
             return new LoanDetailDTO { Header = header, Items = items.ToList() };
         }
 
+        public async Task RenewLoanItemsAsync(int loanId, IReadOnlyCollection<RenewalChangeDTO> changes)
+        {
+            using var connection = _dbHelper.GetConnection();
+            await connection.OpenAsync();
+            await using var tran = await connection.BeginTransactionAsync();
+
+            var status = await connection.QueryFirstOrDefaultAsync<string>(
+                "SELECT LoanStatus FROM Loans WHERE LoanId = @loanId FOR UPDATE;", new { loanId }, tran);
+            if (status != "Active")
+                throw new BusinessRuleException("Phiếu không còn ở trạng thái Đang mượn.");
+
+            foreach (var c in changes)
+            {
+                // <=> : so sánh bằng, coi NULL = NULL.
+                int changed = await connection.ExecuteAsync(@"
+                    UPDATE LoanItems SET DueAt = @NewDueDate, Notes = @NewNotes
+                    WHERE LoanItemId = @LoanItemId AND LoanId = @loanId
+                      AND ItemStatus = 'Borrowed' AND Notes <=> @ExpectedNotes;",
+                    new { c.NewDueDate, c.NewNotes, c.LoanItemId, loanId, c.ExpectedNotes }, tran);
+                if (changed != 1)
+                    throw new BusinessRuleException("Phiếu vừa được người khác thay đổi. Hãy kiểm tra lại rồi gia hạn.");
+            }
+
+            await tran.CommitAsync();
+        }
+
         public async Task CancelLoanAsync(int loanId, string reason)
         {
             using var connection = _dbHelper.GetConnection();
@@ -235,13 +273,13 @@ namespace SLib23T1080001.DataLayer.SQLServer
             await using var tran = await connection.BeginTransactionAsync();
 
             var loan = await connection.QueryFirstOrDefaultAsync<LockedLoan>(
-                "SELECT LoanId, LoanStatus, BorrowedAt FROM Loans WHERE LoanId = @loanId FOR UPDATE;",
+                "SELECT LoanId, LoanCode, LoanStatus, BorrowedAt FROM Loans WHERE LoanId = @loanId FOR UPDATE;",
                 new { loanId }, tran);
             if (loan == null)
                 throw new BusinessRuleException("Không tìm thấy phiếu mượn.");
             if (loan.LoanStatus != "Active")
                 throw new BusinessRuleException("Chỉ hủy được phiếu đang ở trạng thái Đang mượn.");
-            if (loan.BorrowedAt.Date != DateTime.Today)
+            if (LoanSummaryDTO.GetCreatedDate(loan.LoanCode, loan.BorrowedAt) != DateTime.Today)
                 throw new BusinessRuleException("Chỉ hủy được phiếu lập trong ngày hôm nay (dùng cho trường hợp lập nhầm).");
 
             var statuses = (await connection.QueryAsync<string>(
@@ -262,11 +300,11 @@ namespace SLib23T1080001.DataLayer.SQLServer
                 WHERE li.LoanId = @loanId AND li.ItemStatus = 'Borrowed';
 
                 UPDATE LoanItems
-                SET ItemStatus = 'Returned', ReturnedAt = @now, Notes = @note
+                SET ItemStatus = 'Returned', ReturnedAt = @now, Notes = LEFT(CONCAT_WS(' | ', Notes, @note), 500)
                 WHERE LoanId = @loanId AND ItemStatus = 'Borrowed';
 
                 UPDATE Loans
-                SET LoanStatus = 'Cancelled', Notes = CONCAT_WS(' | ', Notes, @note)
+                SET LoanStatus = 'Cancelled', Notes = LEFT(CONCAT_WS(' | ', Notes, @note), 500)
                 WHERE LoanId = @loanId;", new { loanId, now, note }, tran);
 
             await tran.CommitAsync();
@@ -298,6 +336,7 @@ namespace SLib23T1080001.DataLayer.SQLServer
         private class LockedLoan
         {
             public int LoanId { get; set; }
+            public string LoanCode { get; set; } = "";
             public string LoanStatus { get; set; } = "";
             public DateTime BorrowedAt { get; set; }
         }

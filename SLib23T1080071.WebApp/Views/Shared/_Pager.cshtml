@@ -1,0 +1,44 @@
+@model PagerModel
+@{
+    string PageUrl(int page)
+    {
+        var values = new RouteValueDictionary(Model.Filters) { ["page"] = page };
+        return Url.Action("Index", null, values, null, null, Model.Fragment) ?? "#";
+    }
+
+    // Luôn có trang đầu, trang cuối và 2 trang ở mỗi bên trang hiện tại; chỗ bị bỏ qua hiện dấu "…".
+    var pages = Enumerable.Range(1, Model.TotalPages)
+        .Where(p => p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 2)
+        .ToList();
+    int previous = 0;
+}
+@if (Model.TotalCount > 0)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <small class="text-muted">Hiển thị @Model.FirstItem–@Model.LastItem / @Model.TotalCount @Model.ItemName</small>
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Phân trang">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                        <a class="page-link" href="@PageUrl(Math.Max(1, Model.Page - 1))">Trước</a>
+                    </li>
+                    @foreach (var p in pages)
+                    {
+                        if (p - previous > 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                        }
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="@PageUrl(p)">@p</a>
+                        </li>
+                        previous = p;
+                    }
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="@PageUrl(Math.Min(Model.TotalPages, Model.Page + 1))">Sau</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}

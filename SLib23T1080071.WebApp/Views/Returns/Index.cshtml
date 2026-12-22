@@ -3,7 +3,12 @@
 @using SLib23T1080001.BusinessLayer
 @{
     ViewData["Title"] = "Trả sách";
-    int overdueCount = Model.Items.Count(x => x.OverdueDays > 0);
+    var pager = new PagerModel
+    {
+        Page = Model.Page, PageSize = Model.PageSize, TotalPages = Model.TotalPages, TotalCount = Model.TotalCount,
+        ItemName = "cuốn", Fragment = "borrowingList",
+        Filters = new() { ["keyword"] = Model.Keyword, ["overdueOnly"] = Model.OverdueOnly ? "true" : null }
+    };
 }
 <partial name="_HuscStyle" />
 
@@ -11,40 +16,78 @@
     <div class="husc-title"><h4>Trả sách</h4></div>
     <partial name="_FlashMessages" />
 
-    @* ===== Trả nhanh bằng mã vạch ===== *@
+    @* ===== Phiếu vừa thay đổi: in lại cho độc giả ===== *@
+    @if (Model.UpdatedLoans.Any())
+    {
+        <div class="husc-card">
+            <h6>Phiếu vừa cập nhật</h6>
+            @foreach (var x in Model.UpdatedLoans)
+            {
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1">
+                    <div>
+                        <a asp-controller="Borrowing" asp-action="Details" asp-route-id="@x.LoanId" class="fw-semibold">@x.LoanCode</a>
+                        – @x.FullName (@x.MemberCode)
+                        @if (x.BorrowingItems > 0)
+                        {
+                            <span class="badge bg-warning text-dark">Còn giữ @x.BorrowingItems / @x.TotalItems cuốn</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Hoàn tất</span>
+                        }
+                    </div>
+                    <a asp-controller="Borrowing" asp-action="Print" asp-route-id="@x.LoanId" target="_blank"
+                       class="btn btn-sm @(x.BorrowingItems > 0 ? "btn-husc" : "btn-outline-primary")">
+                        <i class="bi bi-printer me-1"></i>In lại phiếu
+                    </a>
+                </div>
+            }
+        </div>
+    }
+
+    @* ===== Nhận trả: quét từng cuốn -> xem lại -> xác nhận một lần ===== *@
     <div class="husc-card">
-        <h6>Trả nhanh bằng mã vạch</h6>
-        <form asp-action="ReturnByBarcode" method="post" class="row g-2 align-items-end">
+        <h6>Nhận trả sách</h6>
+        <label class="form-label" for="returnSearch">Quét mã vạch sách, hoặc tìm rồi tick cuốn cần trả</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+            <input id="returnSearch" class="form-control" autocomplete="off" autofocus
+                   placeholder="Tên độc giả, mã thẻ, mã phiếu, tên sách hoặc mã vạch" />
+        </div>
+        <div id="returnResults" class="border rounded bg-light p-3 mt-2 d-none" style="max-height: 360px; overflow-y: auto;"></div>
+        <div id="returnMessage" class="small mt-1">&nbsp;</div>
+
+        <form id="returnForm" asp-action="Return" method="post">
             <input type="hidden" name="keyword" value="@Model.Keyword" />
             <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
-            <div class="col-md-6">
-                <label class="form-label" for="barcode">Mã vạch sách</label>
-                <input id="barcode" name="barcode" class="form-control" required autofocus autocomplete="off"
-                       placeholder="Quét mã vạch cuốn sách độc giả mang trả" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <div class="table-responsive">
+                <table class="table table-bordered mt-2 mb-2">
+                    <thead>
+                        <tr>
+                            <th>Mã vạch</th><th>Tên sách</th><th>Độc giả</th><th>Hạn trả</th>
+                            <th style="width: 150px;">Tình trạng</th><th style="width: 44px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="returnBody"></tbody>
+                </table>
             </div>
-            <div class="col-md-3">
-                <label class="form-label" for="condition">Tình trạng khi trả</label>
-                <select id="condition" name="condition" class="form-select">
-                    @foreach (var c in ReturnService.Conditions)
-                    {
-                        <option value="@c" selected="@(c == "Good")">@DisplayText.Condition(c)</option>
-                    }
-                </select>
-            </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-husc w-100"><i class="bi bi-box-arrow-in-left me-1"></i>Nhận trả</button>
+            <div class="text-end">
+                <button id="btnReturn" type="submit" class="btn btn-husc" disabled>
+                    <i class="bi bi-check2-square me-1"></i>Xác nhận trả <span id="returnCount">0</span> cuốn
+                </button>
             </div>
         </form>
     </div>
 
     @* ===== Danh sách sách đang mượn ===== *@
-    <div class="husc-card">
+    <div class="husc-card" id="borrowingList">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="mb-0">
-                Sách đang mượn (@Model.Items.Count)
-                @if (overdueCount > 0)
+                Sách đang mượn (@Model.TotalCount)
+                @if (Model.OverdueCount > 0)
                 {
-                    <span class="badge bg-danger">@overdueCount quá hạn</span>
+                    <span class="badge bg-danger">@Model.OverdueCount quá hạn</span>
                 }
             </h6>
             <form asp-action="Index" method="get" class="d-flex flex-wrap align-items-center gap-2">
@@ -59,31 +102,18 @@
             </form>
         </div>
 
-        @* Form trả nhiều cuốn: checkbox và ô tình trạng trong bảng gắn vào form này qua thuộc tính form="returnManyForm" *@
-        <form id="returnManyForm" asp-action="ReturnMany" method="post" class="d-flex align-items-center gap-2 mb-2">
-            <input type="hidden" name="keyword" value="@Model.Keyword" />
-            <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
-            <button id="btnReturnMany" type="submit" class="btn btn-sm btn-husc" disabled>
-                <i class="bi bi-check2-square me-1"></i>Trả các cuốn đã chọn (<span id="selectedCount">0</span>)
-            </button>
-        </form>
-
         <div class="table-responsive">
             <table class="table table-bordered table-hover mb-0">
                 <thead>
                     <tr>
-                        <th style="width: 36px;"><input type="checkbox" id="checkAll" class="form-check-input" title="Chọn tất cả" /></th>
                         <th>Mã phiếu</th><th>Độc giả</th><th>Mã vạch</th><th>Sách</th><th>Hạn trả</th>
-                        <th style="width: 140px;">Tình trạng</th><th></th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var x in Model.Items)
                     {
                         <tr>
-                            <td>
-                                <input type="checkbox" class="form-check-input item-check" name="loanItemIds" value="@x.LoanItemId" form="returnManyForm" />
-                            </td>
                             <td><a asp-controller="Borrowing" asp-action="Details" asp-route-id="@x.LoanId">@x.LoanCode</a></td>
                             <td>@x.FullName <div class="small text-muted">@x.MemberCode</div></td>
                             <td class="fw-semibold">@x.Barcode</td>
@@ -95,20 +125,12 @@
                                     <span class="badge bg-danger">Quá hạn @x.OverdueDays ngày</span>
                                 }
                             </td>
-                            <td>
-                                <select name="conditions[@x.LoanItemId]" form="returnManyForm" class="form-select form-select-sm">
-                                    @foreach (var c in ReturnService.Conditions)
-                                    {
-                                        <option value="@c" selected="@(c == (string.IsNullOrEmpty(x.CopyCondition) ? "Good" : x.CopyCondition))">@DisplayText.Condition(c)</option>
-                                    }
-                                </select>
-                            </td>
                             <td class="text-end">
                                 <form asp-action="ReportLost" method="post" class="d-inline" data-barcode="@x.Barcode" onsubmit="return askLost(this);">
                                     <input type="hidden" name="loanItemId" value="@x.LoanItemId" />
                                     <input type="hidden" name="notes" value="" />
                                     <input type="hidden" name="keyword" value="@Model.Keyword" />
-                                    <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" />
+                                    <input type="hidden" name="overdueOnly" value="@(Model.OverdueOnly ? "true" : "false")" /> <input type="hidden" name="page" value="@Model.Page" />
                                     <button type="submit" class="btn btn-sm btn-outline-dark" title="Báo mất">
                                         <i class="bi bi-exclamation-octagon me-1"></i>Báo mất
                                     </button>
@@ -118,47 +140,281 @@
                     }
                     @if (!Model.Items.Any())
                     {
-                        <tr><td colspan="8" class="text-center text-muted py-4">Không có sách nào đang được mượn@(string.IsNullOrEmpty(Model.Keyword) && !Model.OverdueOnly ? "" : " khớp điều kiện tìm kiếm").</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-4">Không có sách nào đang được mượn@(string.IsNullOrEmpty(Model.Keyword) && !Model.OverdueOnly ? "" : " khớp điều kiện tìm kiếm").</td></tr>
                     }
                 </tbody>
             </table>
         </div>
+        <partial name="_Pager" model="pager" />
     </div>
 </div>
 
 @section Scripts {
     <script>
-        // Báo mất: hỏi ghi chú (có thể bỏ trống), bấm Hủy thì không gửi.
-        function askLost(form) {
-            const barcode = form.dataset.barcode;
-            const note = prompt('Báo mất cuốn ' + barcode + '?\nNhập ghi chú (có thể bỏ trống):', '');
-            if (note === null) return false;
-            form.querySelector('input[name="notes"]').value = note;
-            return true;
-        }
+        // ===== Nhận trả sách =====
+        // Danh sách chờ trả được giữ trong sessionStorage để lọc / chuyển trang / gặp lỗi không phải quét lại.
+        // Server kiểm tra lại từng cuốn khi xác nhận.
+        const returnList = (function () {
+            const storeKey = 'slib.returnList';
+            const searchUrl = '@Url.Action("Search")';
+            const conditions = @Json.Serialize(ReturnService.Conditions.Select(c => new { value = c, text = DisplayText.Condition(c) }));
+            const maxItems = @ReturnService.MaxItemsPerReturn;
 
-        (function () {
-            const checks = Array.from(document.querySelectorAll('.item-check'));
-            const checkAll = document.getElementById('checkAll');
-            const btn = document.getElementById('btnReturnMany');
-            const countEl = document.getElementById('selectedCount');
+            const box = document.getElementById('returnSearch');
+            const resultsBox = document.getElementById('returnResults');
+            const msg = document.getElementById('returnMessage');
+            const body = document.getElementById('returnBody');
+            const btn = document.getElementById('btnReturn');
+            const countEl = document.getElementById('returnCount');
 
-            function refresh() {
-                const n = checks.filter(c => c.checked).length;
-                countEl.textContent = n;
-                btn.disabled = n === 0;
-                checkAll.checked = checks.length > 0 && n === checks.length;
-                checkAll.indeterminate = n > 0 && n < checks.length;
-                checkAll.disabled = checks.length === 0;
+            let pending = [];
+            let results = [], total = 0, resultsFor = null, timer = null, seq = 0;
+
+            if (@Json.Serialize(TempData["ReturnDone"] != null)) sessionStorage.removeItem(storeKey);
+            try { pending = JSON.parse(sessionStorage.getItem(storeKey)) || []; } catch { pending = []; }
+
+            const showDate = s => s.slice(0, 10).split('-').reverse().join('/');
+            const isPending = r => pending.some(p => p.loanItemId === r.loanItemId);
+
+            function showMsg(text, ok) {
+                msg.textContent = text || ' ';
+                msg.className = 'small mt-1 ' + (ok ? 'text-success' : 'text-danger');
             }
 
-            checkAll.addEventListener('change', () => { checks.forEach(c => c.checked = checkAll.checked); refresh(); });
-            checks.forEach(c => c.addEventListener('change', refresh));
-            document.getElementById('returnManyForm').addEventListener('submit', function (e) {
-                const n = checks.filter(c => c.checked).length;
-                if (n === 0 || !confirm('Nhận trả ' + n + ' cuốn đã chọn?')) e.preventDefault();
+            function overdueBadge(r) {
+                const b = document.createElement('span');
+                b.className = 'badge bg-danger ms-1';
+                b.textContent = 'Quá hạn ' + r.overdueDays + ' ngày';
+                return b;
+            }
+
+            function render() {
+                sessionStorage.setItem(storeKey, JSON.stringify(pending));
+                body.innerHTML = pending.length ? '' :
+                    '<tr><td colspan="6" class="text-center text-muted">Chưa có cuốn nào</td></tr>';
+                pending.forEach(function (p) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = '<td class="fw-semibold"></td><td></td><td></td><td></td>' +
+                        '<td><input type="hidden" name="loanItemIds" /><select class="form-select form-select-sm"></select></td>' +
+                        '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Bỏ cuốn này"><i class="bi bi-x-lg"></i></button></td>';
+                    tr.children[0].textContent = p.barcode;
+                    tr.children[1].textContent = p.title;
+                    tr.children[2].textContent = p.fullName + ' (' + p.memberCode + ')';
+                    const slip = document.createElement('div');
+                    slip.className = 'small text-muted';
+                    slip.textContent = p.loanCode ? 'Phiếu ' + p.loanCode : '';
+                    tr.children[2].appendChild(slip);
+                    tr.children[3].textContent = showDate(p.dueAt);
+                    if (p.overdueDays > 0) tr.children[3].appendChild(overdueBadge(p));
+                    tr.querySelector('input').value = p.loanItemId;
+                    const select = tr.querySelector('select');
+                    select.name = 'conditions[' + p.loanItemId + ']';
+                    conditions.forEach(c => select.add(new Option(c.text, c.value)));
+                    select.value = p.condition;
+                    select.addEventListener('change', function () {
+                        p.condition = select.value;
+                        sessionStorage.setItem(storeKey, JSON.stringify(pending));
+                    });
+                    tr.querySelector('button').addEventListener('click', function () {
+                        removeMany([p]);
+                        box.focus();
+                    });
+                    body.appendChild(tr);
+                });
+                countEl.textContent = pending.length;
+                btn.disabled = pending.length === 0;
+                renderResults();   // cập nhật lại các ô tick
+            }
+
+            function removeMany(items) {
+                const ids = new Set(items.map(x => x.loanItemId));
+                pending = pending.filter(p => !ids.has(p.loanItemId));
+                showMsg('');
+                render();
+            }
+
+            function addMany(items) {
+                const added = [];
+                let error = '';
+                items.forEach(function (r) {
+                    if (isPending(r)) { error = r.barcode + ' đã có trong bảng trả.'; return; }
+                    if (pending.length >= maxItems) { error = 'Mỗi lần chỉ được trả tối đa ' + maxItems + ' cuốn.'; return; }
+                    pending.push({
+                        loanItemId: r.loanItemId, loanCode: r.loanCode, barcode: r.barcode, title: r.title, fullName: r.fullName,
+                        memberCode: r.memberCode, dueAt: r.dueAt, overdueDays: r.overdueDays,
+                        condition: conditions.some(c => c.value === r.copyCondition) ? r.copyCondition : 'Good'
+                    });
+                    added.push(r);
+                });
+                render();
+                if (error) showMsg(error);
+                else showMsg(added.length === 1 ? 'Đã thêm ' + added[0].barcode + ' – ' + added[0].title
+                                                : 'Đã thêm ' + added.length + ' cuốn', true);
+            }
+
+            // ----- Kết quả tìm: độc giả -> phiếu -> sách (tick để đưa vào bảng trả) -----
+            function hideResults() {
+                resultsBox.classList.add('d-none');
+                resultsBox.innerHTML = '';
+                results = [];
+                resultsFor = null;
+            }
+
+            function groupBy(items, key) {
+                const map = new Map();
+                items.forEach(function (x) {
+                    if (!map.has(x[key])) map.set(x[key], []);
+                    map.get(x[key]).push(x);
+                });
+                return Array.from(map.values());
+            }
+
+            function newDiv(css, text) {
+                const d = document.createElement('div');
+                d.className = css;
+                d.textContent = text || '';
+                return d;
+            }
+
+            // Một dòng có ô tick; items là các cuốn mà ô tick này điều khiển (một cuốn, hoặc cả phiếu).
+            function checkRow(items, css) {
+                const label = document.createElement('label');
+                label.className = 'd-flex align-items-start gap-2 py-1 ' + css;
+                label.style.cursor = 'pointer';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.className = 'form-check-input flex-shrink-0';
+                const n = items.filter(isPending).length;
+                check.checked = n === items.length;
+                check.indeterminate = n > 0 && n < items.length;
+                check.addEventListener('change', function () {
+                    if (check.checked) addMany(items.filter(r => !isPending(r)));
+                    else removeMany(items);
+                });
+                const text = document.createElement('span');
+                label.append(check, text);
+                return { label: label, text: text };
+            }
+
+            function renderResults() {
+                if (resultsFor === null) return;
+                const scroll = resultsBox.scrollTop;
+                resultsBox.innerHTML = '';
+                if (results.length === 0) {
+                    resultsBox.appendChild(newDiv('small text-muted', 'Không có cuốn đang mượn nào phù hợp.'));
+                }
+                groupBy(results, 'memberCode').forEach(function (memberItems) {
+                    const m = memberItems[0];
+                    const member = newDiv('mb-2');
+                    member.appendChild(newDiv('fw-bold', m.fullName + ' (' + m.memberCode + ')'));
+
+                    groupBy(memberItems, 'loanId').forEach(function (loanItems) {
+                        const l = loanItems[0];
+                        const slip = checkRow(loanItems, 'ms-3');
+                        slip.text.textContent = 'Phiếu ' + l.loanCode + ' – mượn ngày ' + showDate(l.borrowedAt);
+                        member.appendChild(slip.label);
+
+                        loanItems.forEach(function (r) {
+                            const book = checkRow([r], 'ms-5');
+                            const code = document.createElement('strong');
+                            code.textContent = r.barcode;
+                            book.text.append(code, ' – ' + r.title + ' · Hạn ' + showDate(r.dueAt));
+                            if (r.overdueDays > 0) book.text.appendChild(overdueBadge(r));
+                            member.appendChild(book.label);
+                        });
+                    });
+                    resultsBox.appendChild(member);
+                });
+                if (total > results.length) {
+                    resultsBox.appendChild(newDiv('small text-muted',
+                        'Đang hiện ' + results.length + ' / ' + total + ' cuốn. Hãy gõ chi tiết hơn để thu hẹp.'));
+                }
+                resultsBox.classList.remove('d-none');
+                resultsBox.scrollTop = scroll;
+            }
+
+            // Trả về { exact, total, items }; exact = true khi items[0] có đúng mã vạch vừa nhập.
+            async function fetchItems(q) {
+                const res = await fetch(searchUrl + '?q=' + encodeURIComponent(q));
+                return await res.json();
+            }
+
+            function show(q, data) {
+                results = data.items;
+                total = data.total;
+                resultsFor = q;
+                renderResults();
+            }
+
+            async function search() {
+                clearTimeout(timer);
+                const mySeq = ++seq;
+                const q = box.value.trim();
+                if (!q) { hideResults(); return; }
+                try {
+                    const data = await fetchItems(q);
+                    if (mySeq === seq) show(q, data);    // bỏ qua nếu đã có lượt gõ mới hơn
+                } catch {
+                    if (mySeq === seq) showMsg('Không tìm được. Hãy thử lại hoặc tải lại trang.');
+                }
+            }
+
+            // Enter: đúng mã vạch thì vào thẳng bảng trả, còn lại thì hiện kết quả để tick.
+            async function enter() {
+                const q = box.value.trim();
+                if (!q) return;
+                clearTimeout(timer);
+                const mySeq = ++seq;
+
+                // Xóa ô ngay để máy quét có thể quét tiếp cuốn sau trong lúc chờ server.
+                box.value = '';
+                hideResults();
+                try {
+                    const data = await fetchItems(q);
+                    if (data.exact) { addMany([data.items[0]]); return; }
+                    showMsg(data.items.length
+                        ? ''
+                        : '"' + q + '": không có cuốn đang mượn nào phù hợp (chưa được mượn, đã trả rồi, hoặc sai mã).');
+                    if (mySeq !== seq || box.value) return;   // đã quét cuốn khác
+                    box.value = q;
+                    if (data.items.length) show(q, data); else box.select();
+                } catch {
+                    showMsg('Không kiểm tra được "' + q + '". Hãy thử lại hoặc tải lại trang.');
+                }
+            }
+
+            box.addEventListener('input', function () {
+                clearTimeout(timer);
+                seq++;
+                timer = setTimeout(search, 250);
             });
-            refresh();
+            box.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    clearTimeout(timer);
+                    seq++;
+                    box.value = '';
+                    hideResults();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    enter();
+                }
+            });
+
+            document.getElementById('returnForm').addEventListener('submit', function (e) {
+                if (pending.length === 0) e.preventDefault(); else btn.disabled = true;
+            });
+
+            render();
+            return { remove: id => removeMany([{ loanItemId: id }]) };
         })();
+
+        // Báo mất: hỏi ghi chú (có thể bỏ trống), bấm Hủy thì không gửi.
+        function askLost(form) {
+            const note = prompt('Báo mất cuốn ' + form.dataset.barcode + '?\nNhập ghi chú (có thể bỏ trống):', '');
+            if (note === null) return false;
+            form.querySelector('input[name="notes"]').value = note;
+            returnList.remove(Number(form.querySelector('input[name="loanItemId"]').value));
+            return true;
+        }
     </script>
 }
